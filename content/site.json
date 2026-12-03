@@ -7,7 +7,6 @@
     "roleShort": "CentraleSupélec · AI engineer",
     "photo": null,
     "cv": "assets/CV_Tancrede_AMIEL_pub.pdf",
-    "seeking": "a research internship in physics-inspired or probabilistic machine learning",
     "based": ["Tokyo · JST, 2026–27", "Paris · CET"],
     "contact": [
       { "label": "↗ read cv", "href": "assets/CV_Tancrede_AMIEL_pub.pdf", "openAndDownload": true },
@@ -18,25 +17,13 @@
 
   "home": {
     "headline": "Applied mathematics, turned into working models.",
-    "lede": "Engineering student at CentraleSupélec, on a gap year as an AI/ML engineer in Tokyo, turning to physics-inspired and probabilistic machine learning. I like problems where a clean formulation decides whether the code works at all.",
+    "lede": "Engineering student at CentraleSupélec, on a gap year as an AI/ML engineer in Tokyo. I like problems where a clean formulation decides whether the code works at all.",
     "now": [
       "**Gap year** from CentraleSupélec, 2026–27.",
-      "**AI/ML engineering intern** at [Dassault Systèmes K.K.](experience/dassault/), Tokyo, until February 2027.",
-      "Applying for **master's programmes** in machine learning in the UK (2027),",
-      "and for a **research internship** at RIKEN AIP."
+      "**AI/ML engineering intern** at [Dassault Systèmes K.K.](experience/dassault/), Tokyo, until February 2027."
     ],
     "latest": null,
-    "pinned": ["research/vtnn-notes", "projects/autogear", "projects/blast-routing"],
-    "seeking": {
-      "label": "looking for",
-      "title": "A research internship",
-      "text": "I am applying for a research internship at RIKEN AIP, in Tokyo, at the intersection of mathematics and machine intelligence, in one of two directions:",
-      "items": [
-        { "label": "Physics-inspired ML", "text": "tensor networks and mean-field theory, to read what a network learns and make it more compact.", "pages": ["research/vtnn-notes"] },
-        { "label": "Probabilistic ML", "text": "Gaussian processes and Bayesian active learning, to decide well from a few expensive observations.", "pages": ["projects/blast-routing"] }
-      ]
-    },
-    "benchFallback": "Nothing marked as in progress. Set \"status\": \"wip\" on a page to show it here."
+    "pinned": ["research/vtnn-notes", "projects/autogear", "projects/blast-routing"]
   },
 
   "sections": [
@@ -139,7 +126,7 @@
       "id": "research",
       "title": "research",
       "noun": "write-ups",
-      "intro": "Two threads run through my work. Physics-inspired machine learning, from tensor networks to mean-field views of neural networks, to understand what models learn and make them more compact. Probabilistic machine learning, from Gaussian processes to Bayesian active learning, to decide well from a few expensive observations. This section will host my research internship once it starts.",
+      "intro": "Research work: a critical analysis of a recent paper on tensor neural networks, and a research tournament in high school.",
       "children": [
         {
           "id": "vtnn-notes",
@@ -181,13 +168,6 @@
           "metaDescription": "My first experience of research, in high school: five months on an open problem for the TFJM², then a debate in front of a jury. 3rd at the regional tournament.",
           "ogImage": "content/research/tfjm-2022/og.png",
           "status": "done"
-        },
-        {
-          "id": "internship",
-          "title": "research internship",
-          "subtitle": "To come",
-          "layout": "article",
-          "hidden": true
         }
       ]
     },

@@ -44,43 +44,6 @@
   },
   "bands": [
     {
-      "aside": {
-        "label": "research interests",
-        "md": "research-interests.md",
-        "side": "right"
-      }
-    },
-    {
-      "main": {
-        "label": "education",
-        "md": "education.md"
-      },
-      "aside": {
-        "label": "coursework",
-        "rows": [
-          [
-            "mathematics",
-            "probability, statistics & learning, convex optimisation & duality, PDEs, wave control (applied functional analysis), signal processing"
-          ],
-          [
-            "physics & information",
-            "quantum & statistical physics, quantum computing & information theory"
-          ],
-          [
-            "computing",
-            "algorithms & complexity, high-performance computing, cloud & distributed computing"
-          ]
-        ],
-        "stacked": true
-      }
-    },
-    {
-      "main": {
-        "label": "what's next",
-        "md": "whats-next.md"
-      }
-    },
-    {
       "main": {
         "label": "languages & tools",
         "rows": [
@@ -109,8 +72,39 @@
     },
     {
       "main": {
+        "label": "education",
+        "md": "education.md"
+      },
+      "aside": {
+        "label": "coursework",
+        "rows": [
+          [
+            "mathematics",
+            "probability, statistics & learning, convex optimisation & duality, PDEs, wave control (applied functional analysis), signal processing"
+          ],
+          [
+            "physics & information",
+            "quantum & statistical physics, quantum computing & information theory"
+          ],
+          [
+            "computing",
+            "algorithms & complexity, high-performance computing, cloud & distributed computing"
+          ]
+        ],
+        "stacked": true
+      }
+    },
+    {
+      "main": {
         "label": "beyond work",
         "md": "beyond-work.md"
+      }
+    },
+    {
+      "aside": {
+        "label": "research interests",
+        "md": "research-interests.md",
+        "side": "right"
       }
     }
   ]

@@ -539,14 +539,16 @@
         (sk.items ? `<ul class="bench-list">${sk.items.map(x => `<li><b>${esc(x.label)}.</b> ${esc(x.text)}` +
           ((x.pages || []).length ? ` <span class="muted">(${x.pages.map(pageLink).filter(Boolean).join(', ')})</span>` : '') + '</li>').join('')}</ul>` : '') : '';
       const wipHtml = wip.map(p => (projectMeta(p) ? `<p class="k">${projectMeta(p)}</p>` : '') + `<p class="card-title"><a href="${pageHref(p)}" style="text-decoration:none">${esc(p.title)}</a></p><p class="card-sum">${val(p.bench || p.summary || '')}</p>` + projectTags(p)).join('<br>');
-      const bench = [seeking, wipHtml].filter(Boolean).join('<br>') || `<p class="card-sum">${esc(hm.benchFallback || '')}</p>`;
+      const bench = [seeking, wipHtml].filter(Boolean).join('<br>');
       const pinned = pinnedPages();
       if (pinned.length) bands.push(pinned.map((p, i) => {
         const b = pinnedCard(p, [T1, T2, T3][i]);
         b.eq = true;
         return named(b, i === 0 ? 'selected work' : '');    // one name for the row; an empty tag keeps the card's own first line inside it
       }));
-      bands.push([
+      // nothing sought and nothing in progress: no such row (the latest page would stand alone
+      // beside an empty column)
+      if (bench) bands.push([
         named(B(cell('', bench), L, 3), sk ? (sk.label || 'looking for') : 'in progress'),
         latest ? named(B(cell('', `${latest.date ? `<p class="k">${esc(latest.date)}</p>` : ''}<p class="card-title">${esc(latest.title)}</p><p class="card-sum">${esc(latest.summary || '')}</p>`, 'a', { href: pageHref(latest) }), R, 3), 'latest') : null
       ].filter(Boolean));
