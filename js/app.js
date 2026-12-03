@@ -522,7 +522,7 @@
       const hm = SITE.home;
       const named = (b, name) => (b.tag = h('span', { class: 'block-tag' }, esc(name)), b);
       const seekLine = SITE.owner.seeking ? `<p class="hero-seeking"><span class="hero-seeking-k">looking for</span> ${esc(SITE.owner.seeking)}</p>` : '';
-      const hero = named(B(cell('', `<h1>${esc(hm.headline)}</h1><p class="lede">${esc(hm.lede)}</p>${seekLine}${heroActions()}`), L, 3), 'intro');
+      const hero = named(B(cell('hero', `<h1>${esc(hm.headline)}</h1><p class="lede">${esc(hm.lede)}</p>${seekLine}${heroActions()}`), L, 3), 'intro');
       // "now": a list of short items, each opening on its keyword in **bold**
       const nowHtml = [].concat(hm.now).map(t => `<p>${esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')}</p>`).join('');
       const now = named(B(cell('', `<div class="now-list">${nowHtml}</div><ul class="links"><li><a href="${esc(SITE.owner.cv)}" target="_blank" rel="noopener">↗ read cv</a></li></ul>`), R, 3), 'currently');
