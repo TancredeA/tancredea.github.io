@@ -21,7 +21,7 @@
     "lede": "Engineering student at CentraleSupélec, on a gap year as an AI/ML engineer in Tokyo, turning to physics-inspired and probabilistic machine learning. I like problems where a clean formulation decides whether the code works at all.",
     "now": [
       "**Gap year** from CentraleSupélec, 2026–27.",
-      "**AI/ML engineering intern** at Dassault Systèmes K.K., Tokyo, until February 2027.",
+      "**AI/ML engineering intern** at [Dassault Systèmes K.K.](experience/dassault/), Tokyo, until February 2027.",
       "Applying for **master's programmes** in machine learning in the UK (2027),",
       "and for a **research internship** at RIKEN AIP."
     ],
@@ -61,6 +61,7 @@
           "title": "Blast-aware routing",
           "subtitle": "Routing an unexploded device at minimum expected damage, with the CEA-DAM",
           "summary": "A device that may detonate, routed at minimum expected damage with 19 simulations out of 10,000 candidates.",
+          "proof": { "value": "19 / 10,000", "label": "blast simulations to settle the route; uncertainty down from 14.5 % to 4.0 %" },
           "tags": ["Bayesian active learning", "Gaussian processes", "Path planning", "HPC"],
           "layout": "case",
           "page": "page.json",
@@ -91,6 +92,7 @@
           "title": "Autogear",
           "subtitle": "An automatic derailleur that learns which gear to ride, without a torque sensor",
           "summary": "An automatic derailleur without a torque sensor: we built the hardware, I built the model that chooses the gear. In 14.9 KB of flash, it beats a torque-aware table in closed-loop simulation.",
+          "proof": { "value": "87.0 %", "label": "of the time within one gear of the rider, vs 80.8 % for a torque-aware table" },
           "tags": ["TinyML", "Imitation learning", "Gradient boosting", "Closed-loop evaluation"],
           "layout": "case",
           "cover": "bench.webp",
@@ -146,6 +148,7 @@
           "subtitle": "A close reading of Jahromi & Orús, Scientific Reports (2024)",
           "cardTitle": "Variational Tensor Neural Networks",
           "summary": "A critical analysis: tensor layers trained like DMRG inside deep networks, a new way to read a network while it trains.",
+          "proof": { "value": "2 / 3", "label": "claims supported by the experiments: accuracy and interpretability, not efficiency" },
           "tags": ["Tensor networks", "Quantum-inspired ML (QiML)", "Quantum information", "Interpretability", "Critical reading"],
           "layout": "case",
           "kind": "academic",
