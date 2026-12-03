@@ -277,7 +277,7 @@
       // the page: the pages, then the contact card.
       state.rowOff = 3;
       const name = cell('bar-name', `<a class="bar-who" href="${HOME}">${o.name.map(esc).join(' ')}</a><span class="bar-role">${esc(o.roleShort || [].concat(o.role).join(', '))}</span>`);
-      const cv = cell('bar-btn', '↗ read cv', 'a', { href: o.cv, target: '_blank', rel: 'noopener', 'data-also-download': '' });
+      const cv = cell('bar-btn', '↗ read cv', 'a', { href: o.cv, target: '_blank', rel: 'noopener' });
       const toggle = cell('bar-btn bar-toggle', `menu ${state.menuOpen ? '−' : '+'}`, 'button',
         { type: 'button', 'aria-expanded': String(state.menuOpen), 'aria-controls': 'panel' });
       toggle.onclick = () => { state.menuOpen = !state.menuOpen; renderAside(route()); };
@@ -527,7 +527,7 @@
       const hero = named(B(cell('', `<h1>${esc(hm.headline)}</h1><p class="lede">${esc(hm.lede)}</p>`), L, 3), 'intro');
       // "now": a list of short items, each opening on its keyword in **bold**
       const nowHtml = [].concat(hm.now).map(t => `<p>${esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')}</p>`).join('');
-      const now = named(B(cell('', `<div class="now-list">${nowHtml}</div><ul class="links"><li><a href="${esc(SITE.owner.cv)}" target="_blank" rel="noopener" data-also-download>↗ read cv</a></li></ul>`), R, 3), 'currently');
+      const now = named(B(cell('', `<div class="now-list">${nowHtml}</div><ul class="links"><li><a href="${esc(SITE.owner.cv)}" target="_blank" rel="noopener">↗ read cv</a></li></ul>`), R, 3), 'currently');
       bands.push([hero, now]);
       const pages = allPages();
       const wip = pages.filter(p => p.status === 'wip');
@@ -659,14 +659,14 @@
       (hd.md ? `<div class="prose role-head-text">${headText}</div>` : '') +    // a text under the lede ("md")
       (hd.contact ? contactCard(MODE === 'desk' && cvBtn ? cvButton(cvBtn.label) : '') : ''));
     // buttons ({label, href, download, ifExists}): with "ifExists", only once the file is found;
-    // with "cv": true, the CV of site.json, opened in a new tab and downloaded (on desktop, the
+    // with "cv": true, the CV of site.json, opened in a new tab (on desktop, the
     // contact card carries it at the end of its last row instead)
     const buttons = (hd.buttons || []).filter(x => !(x === cvBtn && MODE === 'desk'));
     if (buttons.length) {
       const row = h('div', { class: 'case-actions' });
       for (const x of buttons) {
         const a = h('a', { class: 'btn', href: x.cv ? SITE.owner.cv : x.href, download: x.download ? '' : null,
-          target: x.download ? null : '_blank', rel: x.download ? null : 'noopener', 'data-also-download': x.cv ? '' : null }, esc(x.label));
+          target: x.download ? null : '_blank', rel: x.download ? null : 'noopener' }, esc(x.label));
         if (x.ifExists) {
           a.style.display = 'none';
           fetch(x.href, { method: 'HEAD', cache: 'no-cache' }).then(r => { if (r.ok) { a.style.display = ''; relayout(); } }).catch(() => {});
@@ -740,9 +740,9 @@
     if (cv && rows.length) rows[rows.length - 1][1] = `<span>${rows[rows.length - 1][1]}</span>${cv}`;
     return `<dl class="meta contact-card${cv ? ' with-cv' : ''}">${rows.map(([t, v, label]) => `<dt class="c-${t}">${label || t}</dt><dd class="c-${t}">${v}</dd>`).join('')}</dl>`;
   }
-  // The CV of site.json: opened in a new tab and downloaded.
+  // The CV of site.json: opened in a new tab.
   const cvButton = (label = '↗ Read CV') =>
-    `<a class="btn" href="${esc(SITE.owner.cv)}" target="_blank" rel="noopener" data-also-download>${esc(label)}</a>`;
+    `<a class="btn" href="${esc(SITE.owner.cv)}" target="_blank" rel="noopener">${esc(label)}</a>`;
 
   // A "role" page that gathers several engagements of the same kind (e.g. volunteer work):
   // the page header, then one big block per entry, in which the entry's own header, its
@@ -941,13 +941,13 @@
       `<div class="prose">${how}</div>`), FULL, FULL, 3];
 
     // resources: one cell ("resources"), or separate cells "report", "credits" and "related".
-    // A report with "readAndDownload" gets one link that opens the PDF and downloads it.
+    // A report with "readAndDownload" gets a single link that opens the PDF (no download link).
     const rs = d.resources || {}, rp = rs.report;
     let reportHtml = '';
     if (rp && rp.file) {
       const pdf = base + rp.file;
       const one = rp.readAndDownload;
-      const open = `href="${esc(pdf)}" target="_blank" rel="noopener"${one ? ' data-also-download' : ''}`;
+      const open = `href="${esc(pdf)}" target="_blank" rel="noopener"`;
       reportHtml = (rp.thumb ? `<a class="case-thumb" ${open}><img src="${esc(base + rp.thumb)}" alt="First page of the report"></a>` : '') +
         `<p class="case-report"><em>${esc(rp.title)}</em><br><span class="muted">${esc(rp.meta || '')}</span></p>` +
         `<ul class="links">` + (one
@@ -980,10 +980,10 @@
     if (docs.length || rs.links) {
       const one = x => {
         const pdf = base + x.file;
-        return `<div class="case-doc">` + (x.thumb ? `<a class="case-thumb" href="${esc(pdf)}" target="_blank" rel="noopener"${x.readAndDownload ? ' data-also-download' : ''}><img src="${esc(base + x.thumb)}" alt="First page of ${esc(x.title)}"></a>` : '') +
+        return `<div class="case-doc">` + (x.thumb ? `<a class="case-thumb" href="${esc(pdf)}" target="_blank" rel="noopener"><img src="${esc(base + x.thumb)}" alt="First page of ${esc(x.title)}"></a>` : '') +
           `<p class="case-report"><em>${esc(x.title)}</em><br><span class="muted">${esc(x.meta || '')}</span></p>` +
           `<ul class="links">` + (x.readAndDownload
-            ? `<li><a href="${esc(pdf)}" target="_blank" rel="noopener" data-also-download>${esc(x.readLabel || '↗ read the report')}</a></li>`
+            ? `<li><a href="${esc(pdf)}" target="_blank" rel="noopener">${esc(x.readLabel || '↗ read the report')}</a></li>`
             : `<li><a href="${esc(pdf)}" target="_blank" rel="noopener">${esc(x.read || '↗ read')}</a></li><li><a href="${esc(pdf)}" download>${esc(x.download || '↓ download pdf')}</a></li>`) + `</ul></div>`;
       };
       const extra = (rs.links || []).map(l => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`).join('');
@@ -1288,7 +1288,7 @@
   const countVisit = opts => { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count(opts); };
   function countClick(e) {
     const a = e.target.closest && e.target.closest('a[href]');
-    if (!a || (a.hasAttribute('download') && !a.textContent.trim())) return;   // the hidden link that downloads the CV
+    if (!a) return;
     const url = new URL(a.href, document.baseURI);
     const site = new URL(ROOT, location.origin);
     let name = null;
@@ -1342,13 +1342,6 @@
       history.replaceState(null, '', routeFor(target.href) ? target.href : new URL(ROOT, location.origin).href);
     }
     document.addEventListener('click', countClick, true);
-    // "↗ read cv": the link opens the file in a new tab; this also downloads it
-    document.addEventListener('click', e => {
-      const a = e.target.closest && e.target.closest('a[data-also-download]');
-      if (!a) return;
-      const d = h('a', { href: a.getAttribute('href'), download: '' });
-      document.body.append(d); d.click(); d.remove();
-    });
     // phones: a tap outside the open menu, or Escape, closes it
     const closeMenu = () => { if (state.menuOpen) { state.menuOpen = false; renderAside(route()); } };
     document.addEventListener('click', e => { if (!e.composedPath().includes($('#aside'))) closeMenu(); });
