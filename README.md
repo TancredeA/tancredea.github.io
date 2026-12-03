@@ -1,64 +1,53 @@
-# Portfolio — premier draft
+# Portfolio
 
-Site statique (HTML, CSS, JS sans build), prêt pour GitHub Pages.
+Site statique généré par [Astro](https://astro.build) dans `web/`, à partir du contenu de `content/`, publié sur GitHub Pages par GitHub Actions.
 
 ## Lancer en local
 
-Le site lit ses fichiers de contenu avec `fetch`, ce que les navigateurs bloquent quand on ouvre `index.html` par double-clic. Depuis ce dossier :
+Il faut Node.js (22 ou plus). Depuis `web/` :
 
 ```bash
-python3 tools/serve.py
+npm install      # une seule fois
+npm run dev      # http://localhost:4321, se recharge à chaque modification
+npm run build    # écrit le site dans web/dist/
 ```
-
-puis ouvrir http://localhost:8000. Tout est inclus (polices et bibliothèque Markdown) : le site fonctionne hors ligne.
-
-Préférer ce serveur à `python3 -m http.server 8000` : celui-ci interdit le cache, donc le navigateur affiche toujours la dernière version des fichiers (avec `http.server`, il peut garder d'anciens scripts, ce qui donne par exemple l'ancienne démo). Il accepte aussi la lecture partielle des vidéos, comme GitHub Pages. Avec l'ancien serveur, recharger avec Cmd+Shift+R après chaque modification.
 
 ## Organisation
 
 ```
-index.html            squelette, ne change presque jamais (modèle de toutes les pages)
-css/style.css         couleurs, typo, grille (tokens en haut du fichier)
-js/app.js             moteur : adresses, arbre, fil d'Ariane, placement des cellules
-js/demos.js           démo path (aperçu animé + version interactive) ;
-                      PIPELINE_3D : intègre demo/ sur sa page de simulation
-demo/                 démo PIPELINE_3D autonome (voir demo/README.md)
-tools/build_pages.py  génère un dossier par page (adresses sans #)
-tools/record_demo.*   enregistre la vidéo de la démo PIPELINE_3D
-assets/               photo, CV, PDF d'exemple, vidéo
-content/site.json     structure du site et métadonnées de chaque page
-content/<section>/<page>/index.md   texte long de chaque page
-projects/, research/, experience/, about/   GÉNÉRÉS par tools/build_pages.py
+content/site.json          structure du site et métadonnées de chaque page
+content/<section>/<page>/  page.json et textes .md de chaque page, images, PDF
+assets/                    CV, polices, vidéo de la démo
+demo/                      démo PIPELINE_3D autonome (voir demo/README.md)
+web/src/lib/site.mjs       lecture du contenu, adresses, Markdown, formules, métadonnées
+web/src/lib/blocks.mjs     blocs et gabarits des pages (accueil, section, étude de cas, rôle, simulation)
+web/src/layouts/Page.astro cadre : en-tête, barre de gauche, en-tête et menu du téléphone, pied de page
+web/src/styles/site.css    couleurs, typo, grille (tokens en haut du fichier)
+web/src/scripts/site.js    script facultatif : cellules calées sur la grille et coordonnées, partie en cours de lecture, aperçus
+web/public/                fichiers servis tels quels (liens vers content/, assets/, demo/ ; favicon ; vérification Google)
+tools/record_demo.*        enregistre la vidéo de la démo PIPELINE_3D
+.github/workflows/deploy.yml  construit web/ et publie web/dist/ à chaque push sur main
 ```
+
+Le texte de chaque page est dans son HTML : la page se lit sans JavaScript, et les moteurs de recherche et aperçus de lien voient le contenu. Le script ne fait qu'ajouter la mise au carreau (hauteurs en rangées entières, coordonnées), le marquage de la partie lue et les aperçus animés.
 
 ## Sur téléphone
 
 Sous 960 px de large, la grille passe à 10 colonnes et la page tient en une colonne :
 
-- la bande de gauche devient un en-tête de 10 × 3 cellules qui reste en haut de l'écran (A1:J3) : le portrait, le nom (lien vers l'accueil) et le rôle, « read cv », le bouton « menu + » et le fil d'Ariane sans « home » (sur l'accueil, le rôle à la place) ; un fil trop long pour sa rangée perd ses premiers noms, puis le dernier est coupé par « … » ;
-- le bouton « menu + » ouvre, sous l'en-tête et par-dessus la page voilée, un tiroir en deux blocs : « pages » (le menu) puis « contact » (la fiche de contact : lieu, profils et « Read CV » en bas à droite) ; un toucher sur le voile, la touche Échap ou le passage à une autre page le referme ;
-- toute page se termine par un pied de page sur toute la largeur (A à J), ses cellules collées : sur une page d'une section, une case d'une rangée « ←  section · 3 / 5  → » (page précédente, la section et la place de la page, page suivante ; elle remplace les blocs previous / parent / next), puis le bloc contact (nom, lieu, profils et « read cv » en bas à droite, tirés de `owner` dans `site.json`) ; rien ne vient sous ce pied de page : sur une page courte il descend en bas de l'écran, sinon la page s'arrête avec lui ;
-- sur une page dont l'en-tête est la fiche de contact (`header.contact`, la page about), cette fiche garde 9 rangées (B5:I13), son texte suivant la taille de la grille (sur ordinateur, elle garde 4 rangées, G4:O7, « Read CV » au bout de la ligne des profils) ;
-- les blocs de la partie de droite s'empilent dans l'ordre de lecture de la version ordinateur : bande après bande, et dans une bande de haut en bas puis de gauche à droite (un bloc posé sous un autre vient après les blocs placés à côté de celui-ci). Pour changer leur ordre sur téléphone, changer leur place sur ordinateur (`arrangement`, `bands`).
+- un en-tête de 10 × 2 cellules reste en haut de l'écran : le nom (lien vers l'accueil) et `owner.roleShort`, « read cv » et « menu + » ;
+- « menu + » ouvre, sous l'en-tête et par-dessus la page voilée, un tiroir : « pages » (le menu, puis les parties de la page) et « contact » ; un toucher sur le voile ou la touche Échap le referme (c'est un élément `details` : il marche aussi sans JavaScript) ;
+- toute page se termine par un pied de page : sur une page d'une section, « ←  section · 3 / 5  → », puis le bloc contact ;
+- les blocs s'empilent dans l'ordre de lecture de la version ordinateur.
 
 ## Adresses
 
-Chaque page a une vraie adresse, sans `#` : `/projects/blast-routing/`. Pour que ces adresses fonctionnent aussi quand on les ouvre directement (lien partagé, rechargement), chaque page existe comme un dossier contenant une copie de `index.html` avec son propre titre et sa description (utilisés par Google et par les aperçus de lien). Ces dossiers sont générés :
-
-```bash
-python3 tools/build_pages.py
-```
-
-À relancer après chaque modification de `content/site.json` (nouvelle page, titre, résumé) ou de `index.html`, puis publier les dossiers générés avec le reste. Ne pas les modifier à la main : le script les réécrit. Les anciennes adresses en `#/…` redirigent vers les nouvelles.
-
-Le script ajoute aussi une empreinte du contenu aux scripts et à la feuille de style (`js/app.js?v=6461f1e3`) : quand un fichier change, son adresse change, et aucun navigateur ne peut garder l'ancienne version. Il faut donc le relancer après chaque modification de `css/` ou `js/`, même sans nouvelle page.
-
-Pour les aperçus de lien, renseigner `baseUrl` en tête de `content/site.json` (l'adresse publique du site, par exemple `https://mon-pseudo.github.io`), puis relancer le script : chaque page reçoit alors `og:url`, `og:image` (si `ogImage`), `canonical` et `twitter:card`. Pour partager une page, utiliser son adresse complète, par exemple `https://mon-pseudo.github.io/projects/blast-routing/`.
+Chaque page a une vraie adresse : `/projects/blast-routing/`. Astro génère un dossier par page, avec son titre, sa description et ses balises de partage (`og:url`, `og:image` si `ogImage`, `canonical`, `twitter:card`, à partir de `baseUrl` dans `content/site.json`). Les anciens identifiants (`aliases`) redirigent vers l'adresse actuelle.
 
 ## Ajouter un projet (ou une expérience, une note de recherche)
 
 1. Créer le dossier `content/projects/mon-projet/` avec un `index.md` dedans.
-2. Ajouter un objet dans `children` de la bonne section de `content/site.json` (puis lancer `python3 tools/build_pages.py`, voir « Adresses ») :
+2. Ajouter un objet dans `children` de la bonne section de `content/site.json` :
 
 ```json
 {
@@ -94,8 +83,8 @@ Champs utiles :
 | `video`, `poster` | avec `demo` : la page montre cet enregistrement au lieu de la démo, avec un bouton vers sa page `…/simulation/` où tourne la vraie démo ; sur les cartes de l'accueil et de la section, la vidéo prend son tour dans la rotation des aperçus (5 s chacun, courte pause, puis le suivant, en boucle) ; seul le visiteur l'interrompt : le survol lance une carte et met les autres en pause ; quand la souris la quitte, elle se met aussitôt en pause (en vert) et, après la courte pause, la boucle reprend à la carte suivante |
 | `videoCaption`, `liveLede` | texte sous la vidéo, et chapeau de la page de simulation |
 | `liveSeed` | carte sur laquelle s'ouvre la page de simulation (la même que la vidéo) ; « new start » tire ensuite des cartes aléatoires |
-| `status` | `wip` fait apparaître la page dans « on the bench » sur l'accueil, sous le bloc `home.seeking` |
-| `date` | la page la plus récente (hors `wip`) devient « last entry » ; `home.latest` force un choix |
+| `status` | `wip` fait apparaître la page dans un bloc « in progress » sur l'accueil |
+| `proof` | `{ "value", "label" }` : le résultat clé, en grand sur les cartes |
 | `pdf` | ajoute « read the report » et « download pdf » |
 | `hidden` | garde la page en réserve sans l'afficher |
 
@@ -105,13 +94,11 @@ Dans le Markdown, les images et liens relatifs sont résolus depuis le dossier d
 
 `home.now` remplit « currently » sur l'accueil : une liste de lignes courtes, une par situation, chacune avec **son mot-clé en gras** entre `**…**` (par exemple `"**Gap year** from CentraleSupélec, 2026–27."`). `owner.role` peut être une liste : chaque élément va à la ligne dans la barre de gauche.
 
-`home.seeking` dans `content/site.json` remplit « on the bench » sur l'accueil : ce que je cherche (`title`, `text`, et des `items` `{ label, text, pages }` qui renvoient aux pages citées). `owner.seeking` en est la version courte, en tête des blocs contact (« looking for »). Sans les deux et sans page `wip`, le bloc affiche `home.benchFallback`.
-
 `home.pinned` dans `content/site.json` liste les trois pages mises en avant, par leur chemin : `["research/vtnn-notes", "projects/autogear", "projects/blast-routing"]` ; elles s'affichent de la plus récente à la plus ancienne (voir `start`, `end` ci-dessous), quel que soit leur ordre dans la liste. N'importe quelle page peut y figurer (expérience, note de recherche…). Chaque carte affiche, en haut, la catégorie (`kind`), la période (`period`), le partenaire (`partner`, s'il y en a un) et « ongoing » si la page est en cours (`status` `wip` ou `current`) ; puis le nom (précédé de ▶ si la page a une démo) ; puis la description rapide (`summary`). Une page avec démo ou vidéo garde son aperçu animé ; une page sans démo montre son image `cover` si elle en a une, sinon sa description en plus grand. Une valeur `TODO` s'affiche en couleur pour être repérée. Sans `home.pinned`, l'accueil reprend les trois premières pages avec démo.
 
 ## Étude de cas (`"layout": "case"`)
 
-Gabarit des pages projet racontées comme une étude de cas (aujourd'hui `projects/blast-routing`). Tout le texte est dans le dossier de la page : `page.json` donne la structure, les textes courts et les formules ; les textes longs sont dans des `.md` qu'il nomme (`summary.md`, `role.md`, `how.md`, `decision-1.md`…, `limits.md`, `credits.md`). Le code (`js/app.js`, fonction `caseBands`) ne fait que les placer sur la grille, dans l'ordre : en-tête et fiche, aperçu de la démo, ligne d'accès, résumé et rôle, schéma, une bande par décision (texte à gauche, formule à droite), limites et ressources, navigation. Pour un autre projet : copier `page.json` et les `.md`, changer les textes, mettre `"layout": "case"` et `"page": "page.json"` dans `site.json`.
+Gabarit des pages projet racontées comme une étude de cas (aujourd'hui `projects/blast-routing`). Tout le texte est dans le dossier de la page : `page.json` donne la structure, les textes courts et les formules ; les textes longs sont dans des `.md` qu'il nomme (`summary.md`, `role.md`, `how.md`, `decision-1.md`…, `limits.md`, `credits.md`). Le code (`web/src/lib/blocks.mjs`, fonction `caseBands`) ne fait que les placer sur la grille, dans l'ordre : en-tête et fiche, aperçu de la démo, ligne d'accès, résumé et rôle, schéma, une bande par décision (texte à gauche, formule à droite), limites et ressources, navigation. Pour un autre projet : copier `page.json` et les `.md`, changer les textes, mettre `"layout": "case"` et `"page": "page.json"` dans `site.json`.
 
 Le schéma « how it works » se décrit dans `page.json` (`how.diagram`) : des modules placés sur une petite grille (`col`, `row`), `accent: true` pour mettre l'un d'eux en évidence, et des flèches (`from`, `to`, `label`, `dashed`).
 
@@ -119,7 +106,7 @@ Options de `page.json` (exemples : `projects/blast-routing`, `projects/absorber-
 
 - `arrangement` : l'ordre des bandes, une liste de noms par bande, par exemple `[["header:full"], ["role:full"], ["summary", "facts"], ["how"], ["decisions"], ["figure"], ["limits", "resources"]]` (noms : `header`, `facts`, `preview`, `hint`, `figure`, `summary`, `role`, `how`, `decisions`, `limits`, `resources` ; `:full` = toute la largeur ; deux noms = gauche et droite). Les téléphones lisent les bandes de gauche à droite et de haut en bas. Sans ce champ : en-tête et fiche, aperçu, ligne d'accès, figure, résumé et rôle, schéma, décisions, limites et ressources ;
 - `blocks` : des blocs de texte en plus, par nom, à placer dans `arrangement` (exemple : `"overview": { "label": "the project", "md": "overview.md", "list": true }`) ;
-- `decisions:group` dans `arrangement` : toutes les décisions en sous-blocs d'un seul grand bloc pleine largeur (texte à gauche, formule à droite), titré par `decisionGroup.label` ; avec `"collapsible": true`, le bloc reste replié jusqu'à ce que le lecteur l'ouvre (`open` / `close` : textes du lien) ; avec `"toggleIn": "role"` (ou le nom d'une autre cellule), le bloc n'est pas du tout sur la page au départ : un lien en bas de cette cellule l'affiche juste en dessous, puis le retire (exemples : les deux projets) ; avec `"relief": true`, le texte et la formule deviennent deux cartes en relief (ombre décalée) posées dans le grand bloc (exemples : `research/tfjm-2022`, les deux projets) ; `"wideText": true` donne plus de place au texte qu'à la formule (8/5 au lieu de 7/6) ;
+- `decisions:group` dans `arrangement` : toutes les décisions en sous-blocs d'un seul grand bloc pleine largeur (texte à gauche, formule à droite), titré par `decisionGroup.label` ; le bloc reste replié jusqu'à ce que le lecteur l'ouvre (`open` / `close` : textes du lien) ; avec `"relief": true`, le texte et la formule deviennent deux cartes en relief (ombre décalée) posées dans le grand bloc (exemples : `research/tfjm-2022`, les deux projets) ; `"wideText": true` donne plus de place au texte qu'à la formule (8/5 au lieu de 7/6) ;
 - `blocks.<nom>.image` (+ `imageAlt`, `imageCaption`) : une image à côté du texte du bloc ;
 - `report`, `credits`, `related` : les ressources en cellules séparées, à placer dans `arrangement` (au lieu de `resources` d'un seul tenant) ; `report.readAndDownload: true` remplace « read » et « download » par un seul lien (`readLabel`) qui ouvre le PDF et le télécharge ;
 - `figure` : pour un projet sans démo, une figure statique à la place de l'aperçu (`panels` : images et légendes côte à côte, en 2 × 2 sur téléphone ; `caption` : la légende générale ; `panelWidth` : une largeur fixe en px pour des panneaux centrés, utile pour deux ou trois photos, exemple : `projects/autogear`) ;
@@ -130,7 +117,7 @@ Options de `page.json` (exemples : `projects/blast-routing`, `projects/absorber-
 - `decisionLabels` : les libellés des bandes de décisions (`decision` / `math`, ou `contribution` / `math`) ;
 - schéma (`how.diagram`) : `boxWidth`, `minWidth` (largeur minimale en px, le schéma défile alors sur téléphone), `below` (une ligne de texte sous le schéma), `caption` ; par module, `style` : `filled` (fond vert : mon travail), `outline` (contour vert épais : travail partagé) ou rien (équipe), `sub` (une ou plusieurs lignes) ; par flèche, `loop: true` pour un retour sous les blocs.
 - dans `arrangement`, `"a>b>c"` empile des cellules dans une même colonne, chacune sous la précédente (avec une rangée vide pour son étiquette), indépendamment de l'autre colonne ; `":0-7"` après un nom fixe ses colonnes (de 0 à 13, soit G à T sur ordinateur) ; exemple : `[["header>tournament>problem", "facts>debate"], …, ["takeaways:0-7", "documents:8-13"]]` dans `research/tfjm-2022` ;
-- `header.class` : une classe en plus sur l'en-tête ; `"case-head-airy"` répartit ses lignes sur toute la hauteur de la cellule ;
+- `header.class` : une classe en plus sur l'en-tête ;
 - `header.badge` : un libellé encadré sous l'accroche (par exemple un classement) ; `header.buttons` : des boutons en plus, vers des fichiers du dossier de la page (`{ "label", "file" }`, ou `href` pour une adresse) ;
 - `blocks.<nom>.class` : une classe CSS en plus sur le bloc ; `"case-steps"` présente la liste numérotée du bloc en étapes, en ligne sur ordinateur et empilées sur téléphone (exemple : « our year, from research to debate » de TFJM) ;
 - `resources.documents` (cellule `documents`) : des documents côte à côte, chacun avec sa vignette, son titre, sa description et les liens « read » et « download » ; `resources.links` : des liens en dessous ; `"hidden": true` masque un document (ou un bouton) dont le fichier n'est pas encore là ; `"readAndDownload": true` sur un document remplace « read » et « download » par un seul lien (`readLabel`) qui ouvre le PDF et le télécharge ;
@@ -141,12 +128,12 @@ Dans `site.json`, `menuTitle` donne un nom plus court pour le menu quand le titr
 
 ### Écrire une formule
 
-Les formules sont rendues par KaTeX (`js/vendor/katex/`, version 0.16.11, chargé seulement sur les pages qui en ont) :
+Les formules sont rendues par KaTeX au moment de la construction du site (aucun script de formules n'est envoyé aux visiteurs) :
 
 - dans un `.md` : `$…$` dans le texte, `$$…$$` en bloc ; pour un vrai signe dollar, écrire `\$` ;
 - dans `page.json` (champ `formula`) : le LaTeX seul, sans dollars, en doublant les `\` (c'est du JSON) : `"\\sigma_{\\text{rel}} < 0.05"`.
 
-Une formule invalide s'affiche en rouge (KaTeX) ou en code source brut ; la page ne casse pas. Une formule plus large que sa cellule est réduite à 0,85 em, ou à 0,72 em si elle tient alors entièrement ; sinon elle défile horizontalement dans sa cellule.
+Une formule invalide s'affiche en rouge (KaTeX) ou en code source brut ; la page ne casse pas.
 
 ## Expérience (`"layout": "role"`)
 
@@ -155,9 +142,10 @@ Gabarit court pour un poste, un rôle ou du bénévolat (exemples : `experience/
 - `header` : `label`, `title`, `subtitle`, `tags` (colonnes 1–9) ; `facts` : `label`, `rows` (colonnes 11–14) ;
 - `bands` : une liste de bandes, chacune avec `main` (`label`, `md` : colonnes 1–9 ; avec `"full": true`, toute la largeur, sous les deux colonnes) et, si besoin, `aside` (`label`, puis `rows` pour une petite fiche « at a glance », ou `md` pour une liste ; `caption` en option : colonnes 11–14) ;
 - `note` (`label`, `md`) : une bande pleine largeur en bas, en option (statut, remarque) ; avec `"column": "main"`, elle se place sous les blocs principaux, dans leur colonne ;
-- `columns` : les colonnes de toute la page, par exemple `{ "main": [0, 7], "aside": [9, 13] }` pour G–N et P–T (par défaut G–O et Q–T).
+- `columns` : les colonnes de toute la page, par exemple `{ "main": [0, 7], "aside": [9, 13] }` pour G–N et P–T (par défaut G–O et Q–T) ;
+- `"flow": true` : les blocs viennent dans l'ordre de lecture, sans colonnes données à la main : les textes suivis dans la colonne principale, les blocs courts (fiches, encadrés, `rows`) dans la colonne de côté ; `"wide": true` sur un `main` le met sur toute la largeur, `"side": true` l'envoie sur le côté (exemple : `about`).
 
-Chaque colonne se remplit depuis le haut, avec une seule rangée vide (l'étiquette) entre deux blocs : à gauche l'en-tête puis les blocs principaux, à droite la fiche puis les encadrés, chaque encadré jamais plus haut que le bloc principal qui lui correspond.
+Chaque colonne se remplit depuis le haut, avec une seule rangée vide (l'étiquette) entre deux blocs.
 
 Un bloc absent ne s'affiche pas et ne laisse pas de cellule vide. Sur téléphone : en-tête, fiche, premier bloc principal, son encadré, puis la suite.
 
@@ -166,7 +154,7 @@ Le gabarit sert aussi à une page sans pages filles (exemple : `about`, avec `"l
 - `header.buttons` : des boutons sous l'accroche (`{ "label", "href", "download": true }`) ; avec `"ifExists": true`, le bouton n'apparaît que si le fichier existe ; avec `"cv": true`, le bouton ouvre le CV de `owner.cv` et le télécharge ;
 - la fiche de contact, sans le nom ni l'intro, sert aussi de bloc contact en bas de la bande de gauche sur ordinateur (son texte suit la taille de la grille pour tenir en 4 rangées ; dans une fenêtre trop basse, elle laisse de côté la ligne « based ») et dans le menu du téléphone ;
 - `header.md` : un texte sous l'accroche de l'en-tête (exemple : `about`, où l'en-tête « who I am » porte le nom, l'intro puis `who-i-am.md`) ; `"side": "right"` sur un `aside` sans `main` : l'encadré va dans la colonne de droite, sous les précédents (exemple : « research interests » de `about`) ;
-- `header.contact: true` : l'en-tête devient la fiche de contact : le nom pour titre, puis le lieu (`owner.based`, une ligne ou une liste de lignes) et les profils web de `owner.contact`, pris dans `site.json` ; le site ne publie ni adresse mail ni numéro de téléphone ;
+- `header.contact: true` : l'en-tête devient la fiche de contact : le nom pour titre, puis le lieu (`owner.based`, une ligne ou une liste de lignes), `owner.email` s'il est renseigné, et les profils web de `owner.contact`, pris dans `site.json` ;
 - `"stacked": true` sur un `aside` à `rows` : chaque terme au-dessus de sa valeur, pour les termes longs ;
 - un `main` peut aussi porter `rows` (une liste de définitions) au lieu d'un `md`, par exemple sur toute la largeur avec `"full": true` (« languages & tools » de `about`) ;
 - dans un `.md`, un lien écrit `#/section/page` pointe vers une page du site ; si la page n'existe pas, le texte reste sans lien.
@@ -191,7 +179,7 @@ Mettre la photo dans `assets/photo.jpg` et renseigner `"photo": "assets/photo.jp
 
 ## Changer les couleurs
 
-Un seul endroit : le bloc `PALETTE` en haut de `css/style.css`.
+Un seul endroit : le bloc `PALETTE` en haut de `web/src/styles/site.css`.
 
 ```css
 --bg: #FBFAF7;      /* fond des pages et des cellules */
@@ -201,17 +189,15 @@ Un seul endroit : le bloc `PALETTE` en haut de `css/style.css`.
 --accent: #346560;  /* cellule active, liens, démos */
 ```
 
-Écrire les valeurs en hexadécimal à 6 chiffres. Tout le reste en découle : les démos lisent ces variables au chargement, la teinte pâle `--accent-soft` est calculée, et le filtre de la photo (ombres = accent assombri, lumières = fond) est recalculé par `js/app.js`.
+Écrire les valeurs en hexadécimal à 6 chiffres. Tout le reste en découle : les démos lisent ces variables au chargement et la teinte pâle `--accent-soft` est calculée.
 
 Deux règles pour garder le site lisible :
 - `--muted` et `--accent` doivent garder un contraste d'au moins 4,5:1 sur `--bg` (vérifiable sur webaim.org/resources/contrastchecker) ;
 - `--line` doit rester à peine plus sombre que `--bg`, sinon le quadrillage concurrence les cellules.
 
-Après modification, recharger la page sans cache (Cmd+Shift+R).
-
 ## Statistiques de visite (GoatCounter)
 
-Le script GoatCounter est dans `index.html` (compte `tancredea`, tableau de bord sur <https://tancredea.goatcounter.com>) : il compte la page d'arrivée de chaque visite, sans cookie. Les pages ouvertes ensuite par les liens du site ne rechargent pas la page : `render()` dans `js/app.js` les compte (`countVisit`). Quelques clics sont comptés comme événements (`countClick`) :
+Le script GoatCounter est dans `web/src/layouts/Page.astro` (compte `tancredea`, tableau de bord sur <https://tancredea.goatcounter.com>) : il compte chaque page vue, sans cookie. Quelques clics sont comptés comme événements (`web/src/scripts/site.js`) :
 
 - `cv` : tout lien vers le CV de `owner.cv` ;
 - `pdf: …` : les autres PDF (rapports) ;
@@ -222,12 +208,8 @@ Rien n'est compté sur `localhost`, ni quand un bloqueur empêche le script de s
 
 ## Mettre en ligne sur GitHub Pages
 
-1. Créer un dépôt nommé `<ton-pseudo>.github.io`.
-2. Pousser le contenu de ce dossier à la racine.
-3. Settings → Pages → Deploy from a branch → `main` / root.
-
-Le site est alors servi à `https://<ton-pseudo>.github.io`.
+Settings → Pages → Source : « GitHub Actions ». Chaque push sur `main` lance `.github/workflows/deploy.yml`, qui construit `web/` et publie `web/dist/` à `https://tancredea.github.io` (Actions → Deploy → Run workflow pour relancer à la main).
 
 ## À remplir
 
-Tous les `TODO` dans `content/site.json` et les fichiers `index.md`, plus : nom de famille, liens de contact, CV, rapports PDF, photo.
+Tous les `TODO` dans `content/site.json` et les fichiers `.md`, plus : photo, adresse mail publique si souhaitée (`owner.email`).

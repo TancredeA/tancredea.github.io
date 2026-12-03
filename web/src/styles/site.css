@@ -49,20 +49,32 @@ a { color: inherit; }
 /* ------------------------------------------------------------------
    The paper: the grid module (U) and the grid drawn under the page
    ------------------------------------------------------------------ */
-/* Desktop: 21 columns across, and at most 12.5 rows in the window height, between 42 and 76 px.
-   The grid scrolls with the page; the page is centred on it. */
+/* Desktop: 21 columns across, and at most 12.5 rows in the window height, between 42 and 76 px,
+   rounded down to a whole pixel (as are the margins), so that the grid lines and the cell
+   borders fall on the same pixels.
+   The grid is a fixed layer: it stays still while the cells scroll over it. (A fixed
+   pseudo-element rather than background-attachment: fixed, which iOS ignores.) */
 .paper {
-  --u: clamp(42px, min(calc(100cqw / 21), calc(100vh / 12.5)), 76px);
-  --ox: calc((100cqw - 21 * var(--u)) / 2);
+  --u: round(down, clamp(42px, min(calc(100cqw / 21), calc(100vh / 12.5)), 76px), 1px);
+  --ox: round(down, calc((100cqw - 21 * var(--u)) / 2), 1px);
   --pad: calc(var(--u) * 0.24);
   position: relative;
   min-height: 100vh;
+}
+.paper::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
   background-image:
     linear-gradient(to right, var(--line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--line) 1px, transparent 1px);
   background-size: var(--u) var(--u);
   background-position: var(--ox) 0;
 }
+.paper > * { position: relative; z-index: 1; }
+.paper > .bar { position: fixed; z-index: 10; }
 
 /* ------------------------------------------------------------------
    Page frame: the left sheet stays in view, the right one scrolls
@@ -85,9 +97,9 @@ a { color: inherit; }
   padding: var(--u) var(--u) var(--u) var(--u);
 }
 .sheet-left > .cell { flex: none; }
-.sheet-left > .id { height: calc(4 * var(--u)); }
+.sheet-left > .id { height: calc(4 * var(--u) + 1px); }   /* + the border it shares with the menu */
 .sheet-left > .menu { flex: 1 1 auto; min-height: calc(2 * var(--u)); }
-@media (max-height: 760px) { .sheet-left > .id { height: calc(3 * var(--u)); } }
+@media (max-height: 760px) { .sheet-left > .id { height: calc(3 * var(--u) + 1px); } }
 
 main { padding: 0 0 calc(2 * var(--u)); min-height: 100vh; outline: none; }
 main:focus, main:focus-visible { outline: none; }
@@ -579,8 +591,8 @@ code.tex { font: 12px/1.5 var(--mono); white-space: pre-wrap; }
   .case-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .case-panels.fixed-w { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }   /* one panel: full width */
   /* phones: 10 columns across; the content on the 8 middle ones, in reading order */
-  .paper { --u: calc(100cqw / 10); --ox: 0px; }
-  .page { display: block; width: 100%; margin-left: 0; overflow-x: clip; padding-top: calc(2 * var(--u)); }
+  .paper { --u: round(down, calc(100cqw / 10), 1px); --ox: round(down, calc((100cqw - 10 * var(--u)) / 2), 1px); }
+  .page { display: block; width: calc(10 * var(--u)); margin-left: var(--ox); overflow-x: clip; padding-top: calc(2 * var(--u)); }
   .sheet-left, .desk-only { display: none; }
   main { padding: 0 var(--u); min-height: 0; }
   .band { display: flex; flex-direction: column; }
@@ -591,7 +603,7 @@ code.tex { font: 12px/1.5 var(--mono); white-space: pre-wrap; }
      while the page flies or bounces, so it shakes. The menu is a details element: it opens
      a drawer under the header, over the veiled page (pages, then contact), without script. */
   .bar {
-    display: grid; position: fixed; top: 0; left: 0; z-index: 10; transform: translateZ(0);
+    display: grid; position: fixed; top: 0; left: var(--ox); z-index: 10; transform: translateZ(0);
     width: calc(10 * var(--u)); height: calc(2 * var(--u));
     grid-template-columns: repeat(10, var(--u)); grid-template-rows: repeat(2, var(--u));
   }
@@ -614,7 +626,7 @@ code.tex { font: 12px/1.5 var(--mono); white-space: pre-wrap; }
   .bar-menu[open] > summary { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   html:has(.bar-menu[open]) { overflow: hidden; }
   .panel {
-    position: fixed; top: calc(2 * var(--u)); left: 0; width: calc(10 * var(--u));
+    position: fixed; top: calc(2 * var(--u)); left: 0; width: calc(10 * var(--u));   /* fixed inside the header (it has a transform): placed from the header */
     height: calc(100vh - 2 * var(--u)); height: calc(100dvh - 2 * var(--u));
     overflow-y: auto; overscroll-behavior: contain;
     background: color-mix(in srgb, var(--bg) 82%, transparent);
