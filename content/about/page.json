@@ -1,5 +1,6 @@
 {
   "about": "About page (layout \"role\" in site.json, a single page without children). Texts live here and in the .md files next to this one. Links written \"#/section/page\" in a .md file point to pages of the site, and stay plain text while the page does not exist. The header is \"who I am\": name, intro, then who-i-am.md. Contact details are in the left sheet (desktop) and the footer (phones).",
+  "flow": true,
   "columns": {
     "main": [
       0,
@@ -82,7 +83,6 @@
     {
       "main": {
         "label": "languages & tools",
-        "full": true,
         "rows": [
           [
             "languages",
