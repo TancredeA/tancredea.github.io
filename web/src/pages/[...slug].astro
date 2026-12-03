@@ -1,0 +1,13 @@
+---
+// Every address of the site, from content/site.json.
+import Page from '../layouts/Page.astro';
+import { routes } from '../lib/site.mjs';
+import { bandsFor, render } from '../lib/blocks.mjs';
+
+export function getStaticPaths() {
+  return routes().map(({ href, rt }) => ({ params: { slug: href.replace(/^\/|\/$/g, '') || undefined }, props: { rt } }));
+}
+const { rt } = Astro.props;
+const { html, toc } = render(bandsFor(rt));
+---
+<Page rt={rt} toc={toc}><div class={'sheet sheet-' + rt.type}><Fragment set:html={html} /></div></Page>
