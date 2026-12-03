@@ -469,7 +469,7 @@
     const kind = p.layout === 'document' ? 'document' : p.status === 'wip' ? 'in progress' : 'write-up';
     const meta = projectMeta(p);
     const e = cell(MODE === 'desk' ? '' : 'fixed', (meta ? `<p class="k">${meta}</p>` : '') + `<p class="card-title">${esc(p.title)}</p><p class="card-sum">${val(p.summary || '')}</p>${projectProof(p)}${projectTags(p)}`, 'a', { href: pageHref(p) });
-    const b = B(e, c, MODE === 'desk' ? 4 : cardRows());     // phones: a square too
+    const b = B(e, c, MODE === 'desk' ? 2 : cardRows());     // desktop: as tall as its text (the row then evens out); phones: a square too
     b.tag = h('span', { class: 'block-tag' }, kind);
     return b;
   }
@@ -559,15 +559,27 @@
       const s = rt.section;
       const title = B(cell('', `<h1>${esc(s.title)}</h1>${s.intro ? `<p class="lede">${esc(s.intro)}</p>` : ''}`), L, 2);
       title.tag = h('span', { class: 'block-tag' }, 'section');
-      bands.push([title]);
       const kids = s.children;
+      // beside the intro, the section at a glance, worked out from its pages (see sectionFacts)
+      const glance = sectionFacts(s);
+      bands.push(glance ? [title, B(glance, R, 2)] : [title]);
       const hasPreview = p => p.video || (p.demo && window.DEMOS && DEMOS[p.demo] && DEMOS[p.demo].preview);
-      for (let i = 0; i < kids.length; i += 3) {
-        bands.push(kids.slice(i, i + 3).map((p, j) => {
+      // Cards in rows with no empty slot: 3 columns, or 2 when the count calls for it
+      // (2 or 4 cards; a last row of 2 after rows of 3). Two cards share the width equally.
+      const HALF = [[0, 5], [8, 13]], THIRD = [T1, T2, T3];
+      const rows = [];
+      for (let i = 0; i < kids.length;) {
+        const left = kids.length - i;
+        const k = left === 4 || left === 2 ? 2 : left === 1 ? 1 : 3;
+        rows.push(kids.slice(i, i + k)); i += k;
+      }
+      for (const row of rows) {
+        const cols = row.length === 3 ? THIRD : row.length === 2 ? HALF : [L];
+        bands.push(row.map((p, j) => {
           let b;
-          if (!hasPreview(p) && !p.cover) b = staticCard(p, [T1, T2, T3][j]);
+          if (!hasPreview(p) && !p.cover) b = staticCard(p, cols[j]);
           else {
-            b = pinnedCard(p, [T1, T2, T3][j]);      // preview card, home format (cover image if no demo)
+            b = pinnedCard(p, cols[j]);      // preview card, home format (cover image if no demo)
             b.tag = h('span', { class: 'block-tag' }, hasPreview(p) ? 'interactive' : p.layout === 'document' ? 'document' : 'write-up');
           }
           b.eq = true;
@@ -629,6 +641,25 @@
     bands.push([bodyBlock, linksBlock(p)]);
     bands.push(siblings(rt));
     return bands;
+  }
+
+  // A section at a glance, from its pages: how many, the period they cover, partners, live
+  // demos, and what is still going on. "noun" in site.json names the pages ("projects", "roles").
+  const monthName = ym => { const [y, m] = String(ym).split('-'); return m ? new Date(+y, +m - 1, 15).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : y; };
+  function sectionFacts(s) {
+    const kids = s.children;
+    if (!kids.length) return null;
+    const rows = [];
+    rows.push(['pages', `${kids.length} ${esc(s.noun || (kids.length > 1 ? 'pages' : 'page'))}`]);
+    const starts = kids.map(p => p.start).filter(Boolean).sort(), ends = kids.map(p => p.end || p.start).filter(Boolean).sort();
+    if (starts.length) rows.push(['period', `${monthName(starts[0])} – ${monthName(ends[ends.length - 1])}`]);
+    const partners = [...new Set(kids.map(p => p.partner).filter(Boolean))];
+    if (partners.length) rows.push(['with', partners.map(esc).join(', ')]);
+    const demos = kids.filter(p => p.demo).length;
+    if (demos) rows.push(['live demos', String(demos)]);
+    const now = kids.filter(p => p.status === 'current' || p.status === 'wip');
+    if (now.length) rows.push(['ongoing', now.map(p => `<a href="${pageHref(p)}">${esc(p.cardTitle || p.title)}</a>`).join(', ')]);
+    return cell('', `<p class="k">at a glance</p><dl class="meta">${rows.map(([t, v]) => `<dt>${t}</dt><dd>${v}</dd>`).join('')}</dl>`);
   }
 
   // ---------------------------------------------------------------- experience ("role" layout)
@@ -1247,11 +1278,11 @@
     const lines = new Map();
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n; (n = walk.nextNode());) {
-      if (!n.textContent.trim() || n.parentElement.closest('.coord')) continue;
+      if (!n.textContent.trim() || n.parentElement.closest('.coord, h1, h2, h3, .k')) continue;   // headings and labels are short by nature
       const rg = document.createRange(); rg.selectNodeContents(n);
       for (const r of rg.getClientRects()) { const k = Math.round(r.top / 4); lines.set(k, Math.max(lines.get(k) || 0, r.right)); }
     }
-    if (!lines.size) return 1;
+    if (lines.size < 3) return 1;          // one or two lines: nothing to judge
     return [...lines.values()].reduce((a, r) => a + (r - left) / width, 0) / lines.size;
   }
   function checkLayout() {
