@@ -469,7 +469,7 @@
     const kind = p.layout === 'document' ? 'document' : p.status === 'wip' ? 'in progress' : 'write-up';
     const meta = projectMeta(p);
     const e = cell(MODE === 'desk' ? '' : 'fixed', (meta ? `<p class="k">${meta}</p>` : '') + `<p class="card-title">${esc(p.title)}</p><p class="card-sum">${val(p.summary || '')}</p>${projectProof(p)}${projectTags(p)}`, 'a', { href: pageHref(p) });
-    const b = B(e, c, MODE === 'desk' ? 4 : cardRows());     // phones: a square too
+    const b = B(e, c, MODE === 'desk' ? 2 : cardRows());     // desktop: as tall as its text (the row then evens out); phones: a square too
     b.tag = h('span', { class: 'block-tag' }, kind);
     return b;
   }
@@ -559,15 +559,27 @@
       const s = rt.section;
       const title = B(cell('', `<h1>${esc(s.title)}</h1>${s.intro ? `<p class="lede">${esc(s.intro)}</p>` : ''}`), L, 2);
       title.tag = h('span', { class: 'block-tag' }, 'section');
-      bands.push([title]);
       const kids = s.children;
+      // beside the intro, the section at a glance, worked out from its pages (see sectionFacts)
+      const glance = sectionFacts(s);
+      bands.push(glance ? [title, B(glance, R, 2)] : [title]);
       const hasPreview = p => p.video || (p.demo && window.DEMOS && DEMOS[p.demo] && DEMOS[p.demo].preview);
-      for (let i = 0; i < kids.length; i += 3) {
-        bands.push(kids.slice(i, i + 3).map((p, j) => {
+      // Cards in rows with no empty slot: 3 columns, or 2 when the count calls for it
+      // (2 or 4 cards; a last row of 2 after rows of 3). Two cards share the width equally.
+      const HALF = [[0, 5], [8, 13]], THIRD = [T1, T2, T3];
+      const rows = [];
+      for (let i = 0; i < kids.length;) {
+        const left = kids.length - i;
+        const k = left === 4 || left === 2 ? 2 : left === 1 ? 1 : 3;
+        rows.push(kids.slice(i, i + k)); i += k;
+      }
+      for (const row of rows) {
+        const cols = row.length === 3 ? THIRD : row.length === 2 ? HALF : [L];
+        bands.push(row.map((p, j) => {
           let b;
-          if (!hasPreview(p) && !p.cover) b = staticCard(p, [T1, T2, T3][j]);
+          if (!hasPreview(p) && !p.cover) b = staticCard(p, cols[j]);
           else {
-            b = pinnedCard(p, [T1, T2, T3][j]);      // preview card, home format (cover image if no demo)
+            b = pinnedCard(p, cols[j]);      // preview card, home format (cover image if no demo)
             b.tag = h('span', { class: 'block-tag' }, hasPreview(p) ? 'interactive' : p.layout === 'document' ? 'document' : 'write-up');
           }
           b.eq = true;
@@ -631,6 +643,25 @@
     return bands;
   }
 
+  // A section at a glance, from its pages: how many, the period they cover, partners, live
+  // demos, and what is still going on. "noun" in site.json names the pages ("projects", "roles").
+  const monthName = ym => { const [y, m] = String(ym).split('-'); return m ? new Date(+y, +m - 1, 15).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : y; };
+  function sectionFacts(s) {
+    const kids = s.children;
+    if (!kids.length) return null;
+    const rows = [];
+    rows.push(['pages', `${kids.length} ${esc(s.noun || (kids.length > 1 ? 'pages' : 'page'))}`]);
+    const starts = kids.map(p => p.start).filter(Boolean).sort(), ends = kids.map(p => p.end || p.start).filter(Boolean).sort();
+    if (starts.length) rows.push(['period', `${monthName(starts[0])} – ${monthName(ends[ends.length - 1])}`]);
+    const partners = [...new Set(kids.map(p => p.partner).filter(Boolean))];
+    if (partners.length) rows.push(['with', partners.map(esc).join(', ')]);
+    const demos = kids.filter(p => p.demo).length;
+    if (demos) rows.push(['live demos', String(demos)]);
+    const now = kids.filter(p => p.status === 'current' || p.status === 'wip');
+    if (now.length) rows.push(['ongoing', now.map(p => `<a href="${pageHref(p)}">${esc(p.cardTitle || p.title)}</a>`).join(', ')]);
+    return cell('', `<p class="k">at a glance</p><dl class="meta">${rows.map(([t, v]) => `<dt>${t}</dt><dd>${v}</dd>`).join('')}</dl>`);
+  }
+
   // ---------------------------------------------------------------- experience ("role" layout)
   // A lighter "case" for a job, a role or a volunteering: header and facts, then main blocks
   // (columns 1-9) each with an optional box beside it (11-14), then an optional note. Everything comes from page.json in the page folder:
@@ -683,6 +714,44 @@
     // in page.json changes them for the whole page
     const LM = d.columns && d.columns.main || L, RA = d.columns && d.columns.aside || R;
     const factsB = d.facts ? B(cell('', k(d.facts.label || 'facts') + dl(d.facts.rows)), RA, 2) : null;
+
+    const mainCell = (b, i) => cell('role-main', k(b.main.label || '') + (b.main.md ? `<div class="prose case-list">${mains[i]}</div>` : '') +
+      (b.main.rows ? dl(b.main.rows, b.main.stacked) : ''));
+    const asideCell = (b, i) => cell('role-aside', k(b.aside.label || 'at a glance') +
+      (b.aside.rows ? dl(b.aside.rows, b.aside.stacked) : '') + (b.aside.md ? `<div class="prose case-list">${asides[i]}</div>` : '') +
+      (b.aside.caption ? `<p class="caption">${esc(b.aside.caption)}</p>` : ''));
+    const photoCell = () => {
+      if (!d.photo || !(d.photo.src || SITE.owner.photo)) return null;   // no photo yet: no cell rather than a silhouette
+      const ph = d.photo, src = ph.src ? base + ph.src : null;
+      return cell('photo fixed role-photo', src ? `<img src="${esc(src)}" alt="${esc(ph.alt || 'Portrait of ' + SITE.owner.name.join(' '))}">` : photoHtml());
+    };
+
+    // "flow": true. No columns given by hand: the blocks come in reading order and the page
+    // places them itself (see flowBand). Running text goes to the main column; short blocks
+    // (rows of facts, the facts, the boxes) go to the side column, next to the block they go
+    // with or in the first gap tall enough. "wide": true on a main block runs it across the
+    // page; "side": true sends a main block to the side column.
+    if (d.flow) {
+      if (hd.contact) head.classList.add('fixed');
+      const blocks = [];
+      const add = (el, kind, min, near) => {
+        const b = B(el, kind === 'side' ? RA : kind === 'wide' ? FULL : LM, min);
+        b.kind = kind; if (near) b.near = near;
+        blocks.push(b); return b;
+      };
+      const headB = add(head, 'main', hd.contact ? (MODE === 'desk' ? 4 : 9) : 2);
+      const ph = photoCell();
+      if (ph) add(ph, 'side', MODE === 'desk' ? 4 : 8, headB);
+      if (factsB) { factsB.kind = 'side'; factsB.near = headB; blocks.push(factsB); }
+      bandsIn.forEach((b, i) => {
+        let mainB = null;
+        if (b.main) mainB = add(mainCell(b, i), b.main.wide ? 'wide' : b.main.side || !b.main.md ? 'side' : 'main', 2);
+        if (b.aside) add(asideCell(b, i), 'side', 2, mainB && mainB.kind === 'main' ? mainB : null);
+      });
+      if (d.note) add(cell('', k(d.note.label || 'note') + `<div class="prose">${note}</div>`), d.note.column === 'main' ? 'main' : 'wide', 1);
+      blocks.flow = true;
+      return rt.type === 'child' ? [blocks, siblings(rt)] : [blocks];
+    }
 
     // Two columns, each packed from the top with one empty row (the tag) between its blocks:
     // left, the header then the main blocks; right, the facts then the boxes, each box no
@@ -1111,6 +1180,11 @@
     let r = 2;
     const letterOffset = MODE === 'desk' ? 6 : 0;
     for (const band of state.bands) {
+      if (MODE === 'desk' && band.flow) {
+        const H = flowBand(band, r, letterOffset);
+        if (H) r += H + 1;
+        continue;
+      }
       if (MODE === 'desk') {
         let H = 0;
         for (const b of band) {
@@ -1148,7 +1222,8 @@
       const level = b => b.level !== undefined ? b.level : (b.level = Math.max(0,
         b.after ? level(b.after) + 1 : 0, b.with ? level(b.with) : 0,
         ...(b.under ? b.under().map(u => level(u) + 1) : [])));
-      const order = state.bands.flatMap(band => band.slice().sort((x, y) => level(x) - level(y) || x.c[0] - y.c[0]));
+      const order = state.bands.flatMap(band => band.flow ? band.slice()     // a flow band is already in reading order
+        : band.slice().sort((x, y) => level(x) - level(y) || x.c[0] - y.c[0]));
       for (const b of order) {
         b.el.style.display = b.hidden ? 'none' : '';
         if (b.tag) b.tag.style.display = b.hidden ? 'none' : '';
@@ -1189,6 +1264,92 @@
     main.style.minHeight = main.style.height = (window.innerHeight + extra) + 'px';
   }
   const relayout = () => { if (state.bands.length) layout(); };
+
+  // ---------------------------------------------------------------- layout check
+  // On a local preview only (localhost), after each page is drawn on desktop, the console
+  // lists what wastes room, so that a new page can be fixed before it goes online:
+  // - a block across 8 columns or more whose lines fill less than 55 % of its width on
+  //   average (it would fit in the side column: "side": true, or "flow": true on the page);
+  // - an empty area of 3 columns or more over 2 rows or more, inside the page.
+  const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  function lineFill(el) {
+    const cs = getComputedStyle(el), box = el.getBoundingClientRect();
+    const left = box.left + parseFloat(cs.paddingLeft), width = box.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const lines = new Map();
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());) {
+      if (!n.textContent.trim() || n.parentElement.closest('.coord, h1, h2, h3, .k')) continue;   // headings and labels are short by nature
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      for (const r of rg.getClientRects()) { const k = Math.round(r.top / 4); lines.set(k, Math.max(lines.get(k) || 0, r.right)); }
+    }
+    if (lines.size < 3) return 1;          // one or two lines: nothing to judge
+    return [...lines.values()].reduce((a, r) => a + (r - left) / width, 0) / lines.size;
+  }
+  function checkLayout() {
+    if (!LOCAL || MODE !== 'desk') return;
+    const notes = [];
+    const name = b => (b.tag && b.tag.textContent.trim()) || (b.el.querySelector('h1') ? 'header' : b.el.textContent.trim().slice(0, 30));
+    const blocks = state.bands.flat().filter(b => !b.hidden && b.r0 !== undefined);
+    for (const b of blocks) {
+      if (b.c[1] - b.c[0] + 1 < 8 || b.el.querySelector('img, video, canvas, svg, iframe, .demo-host')) continue;
+      const f = lineFill(b.el);
+      if (f < 0.55) notes.push(`"${name(b)}" spans ${b.c[1] - b.c[0] + 1} columns but its lines fill ${Math.round(f * 100)} % of them: it would fit in the side column.`);
+    }
+    // empty areas: free runs of 3+ columns, followed down the rows while they stay free
+    const top = 2, bottom = Math.max(0, ...blocks.map(b => b.r0 + b.rows - 1));
+    const used = (r, c) => blocks.some(b => r >= b.r0 - (b.tag ? 1 : 0) && r <= b.r0 + b.rows - 1 && c >= b.c[0] && c <= b.c[1]);
+    const seen = new Set();
+    for (let r = top; r <= bottom; r++) {
+      for (let c = 0; c < 14;) {
+        if (used(r, c)) { c++; continue; }
+        let c1 = c; while (c1 + 1 < 14 && !used(r, c1 + 1)) c1++;
+        const key = c + ':' + c1;
+        if (c1 - c >= 2 && !seen.has(key + ':' + (r - 1))) {
+          let r1 = r; while (r1 + 1 <= bottom && [...Array(c1 - c + 1).keys()].every(k => !used(r1 + 1, c + k))) r1++;
+          for (let x = r; x <= r1; x++) seen.add(key + ':' + x);
+          if (r1 - r >= 1) notes.push(`empty area: columns ${COLS[c + 6]}–${COLS[c1 + 6]}, rows ${r}–${r1} (${c1 - c + 1} × ${r1 - r + 1}).`);
+        } else if (c1 - c >= 2) seen.add(key + ':' + r);
+        c = c1 + 1;
+      }
+    }
+    if (notes.length) console.warn(`[layout] ${location.pathname}\n- ` + notes.join('\n- '));
+    else console.info(`[layout] ${location.pathname}: no wasted room found.`);
+  }
+
+  // A "flow" band (desktop): its blocks, in reading order, each with a kind (see roleBands).
+  // - main: the main column, one under the other.
+  // - side: the side column, no higher than the block it goes with ("near") or, without one,
+  //   than the last main block before it, in the first gap tall enough for it and its tag.
+  // - wide: across the page, under everything placed so far; what follows starts under it.
+  // Every block keeps one empty row above it, for its tag. Returns the band's height in rows.
+  function flowBand(band, r, letterOffset) {
+    let mainNext = r, lastMain = r, bottom = r;
+    const taken = [];                     // [first, last] rows taken in the side column, tags included
+    const free = (a, z) => taken.every(([x, y]) => z < x || a > y);
+    for (const b of band) {
+      b.el.style.display = b.hidden ? 'none' : '';
+      if (b.tag) b.tag.style.display = b.hidden ? 'none' : '';
+      if (b.hidden) continue;
+      const c0 = b.c[0] + 1, c1 = b.c[1] + 1;
+      place(b.el, c0, c1, r, b.min, letterOffset);
+      const n = rowsNeeded(b.el, b.min);
+      let r0;
+      if (b.kind === 'main') r0 = mainNext;
+      else if (b.kind === 'wide') r0 = Math.max(mainNext, ...taken.map(([, y]) => y + 2));
+      else {
+        r0 = Math.max(r, b.near ? b.near.r0 : lastMain);
+        while (!free(r0 - 1, r0 + n - 1)) r0++;
+      }
+      place(b.el, c0, c1, r0, n, letterOffset);
+      placeTag(b, r0);
+      b.r0 = r0; b.rows = n;
+      if (b.kind === 'main') { mainNext = r0 + n + 1; lastMain = r0; }
+      else if (b.kind === 'side') taken.push([r0 - 1, r0 + n - 1]);
+      else { mainNext = r0 + n + 1; lastMain = r0; taken.push([r, r0 + n]); }   // nothing goes back above a wide block
+      bottom = Math.max(bottom, r0 + n);
+    }
+    return bottom - r;
+  }
 
   // ---------------------------------------------------------------- previews (rotation)
   // One preview animates at a time, in order: a turn of TURN_MS, a short GAP_MS where nothing
@@ -1383,6 +1544,7 @@
     layout();
     tableOfContents(rt);
     fitFormulas();
+    if (LOCAL) setTimeout(() => { if (id === renderId) checkLayout(); }, 600);   // once images have their size
     // an address with #part (a shared link): the page is drawn now, go to that part
     if (location.hash.length > 1) requestAnimationFrame(() => scrollToHeading(decodeURIComponent(location.hash.slice(1)), false));
     // formula widths change once the KaTeX fonts have loaded: fit them again then
