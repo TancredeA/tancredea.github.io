@@ -19,26 +19,36 @@ function unit() {
 
 // ------------------------------------------------------------------ cells on the grid lines
 // Each cell grows to a whole number of rows (cards of a row to the tallest), so every block
-// starts on a grid line; then each cell gets its coordinates (columns A.., rows 1..), as on a
+// starts on a grid line when the page is at the top (the grid stays still while the cells
+// scroll over it); then each cell gets its coordinates (columns A.., rows 1..), as on a
 // drawing sheet. The left sheet ends on the last full row of the window.
 function snap() {
-  $$('.coord').forEach(c => c.remove());
   const cells = $$('main .blk > .cell, .sheet-left > .cell');
-  cells.forEach(c => { c.style.minHeight = ''; c.style.height = ''; });
+  // the coordinates are in place before measuring: a title makes room for them, so it may
+  // wrap onto one more line
+  cells.forEach(c => {
+    c.style.minHeight = ''; c.style.height = '';
+    if (!c.querySelector(':scope > .coord')) {
+      const co = document.createElement('span');
+      co.className = 'coord'; co.setAttribute('aria-hidden', 'true');
+      c.prepend(co);
+    }
+  });
   const left = document.querySelector('.sheet-left');
   if (left) { left.style.height = ''; left.style.paddingBottom = ''; }
-  if (!desk.matches) return;
   const u = unit();
+  // phones too: blocks one under the other, each a whole number of rows
   $$('main .band').forEach(band => {
     band.classList.add('measuring');
     const own = $$(':scope > .stack > .blk > .cell', band).map(c => [c, Math.max(1, Math.ceil((c.getBoundingClientRect().height - 1.5) / u))]);
     band.classList.remove('measuring');
     const tallest = Math.max(0, ...own.map(([, n]) => n));
-    own.forEach(([c, n]) => { c.style.minHeight = ((band.classList.contains('eq') ? tallest : n) * u + 1) + 'px'; });
+    own.forEach(([c, n]) => { c.style.minHeight = ((band.classList.contains('eq') && desk.matches ? tallest : n) * u + 1) + 'px'; });
   });
+  if (!desk.matches) return;          // the left sheet and the coordinates are for desktop
   if (left) {
     const rows = Math.floor(innerHeight / u);
-    left.style.height = rows * u + 1 + 'px';
+    left.style.height = rows * u + 'px';      // the contact's -1 px bottom margin brings its border onto the line
     left.style.paddingBottom = '0px';
     const contact = left.querySelector('.side-contact');
     contact.style.height = '';
@@ -55,16 +65,15 @@ function snap() {
     const fixed = c.closest('.sheet-left');
     const r0 = Math.round(((fixed ? r.top : r.top + scrollY) - (fixed ? 0 : top + scrollY)) / u) + 1;
     const r1 = r0 + Math.round(r.height / u) - 1;
-    const co = document.createElement('span');
-    co.className = 'coord'; co.setAttribute('aria-hidden', 'true');
-    co.textContent = `${COLS[c0] || '?'}${r0}:${COLS[c1] || '?'}${r1}`;
-    c.prepend(co);
+    c.querySelector(':scope > .coord').textContent = `${COLS[c0] || '?'}${r0}:${COLS[c1] || '?'}${r1}`;
   }
 }
 let snapTimer;
 const resnap = () => { clearTimeout(snapTimer); snapTimer = setTimeout(() => { snap(); markToc(); }, 60); };
 addEventListener('resize', resnap);
-document.fonts && document.fonts.ready.then(resnap);
+// heights change once the web fonts are in (the fallback font is narrower): measure again then
+addEventListener('load', resnap);
+if (document.fonts) { document.fonts.ready.then(resnap); document.fonts.addEventListener('loadingdone', resnap); }
 $$('main img').forEach(img => { if (!img.complete) img.addEventListener('load', resnap, { once: true }); });
 $$('main video').forEach(v => v.addEventListener('loadedmetadata', resnap, { once: true }));
 snap();

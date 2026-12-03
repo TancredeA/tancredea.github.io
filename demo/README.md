@@ -91,7 +91,7 @@ Toy reimplementation for illustration only. The original project used ARMEN, a h
 
 ## Embedding
 
-In the portfolio, the project page shows a recording of one run (`assets/video/pipeline-3d.mp4`, made with `tools/record_demo.py`) and the live demo is embedded on `/projects/pipeline-3d/simulation/` by `js/demos.js`. The general pattern:
+In the portfolio, the project page shows a recording of one run (`assets/video/pipeline-3d.mp4`, made with `tools/record_demo.py`) and the live demo is embedded on `/projects/blast-routing/simulation/` (see `web/src/lib/blocks.mjs`, `simBands`). The general pattern:
 
 ```html
 <iframe id="blast-demo" src="demo/?theme=light" title="Blast-aware route planning, interactive demo"
