@@ -8,6 +8,9 @@
   const COLS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const DESK_MIN = 960;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // touch screens: "click" in a text reads "tap"
+  const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const tapWords = t => touch ? String(t).replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap') : t;
 
   let SITE = null;
   let MODE = 'desk';
@@ -63,9 +66,11 @@
     co.textContent = COLS[letterOffset + c0 - 1] + (r0 + rowOffset) + ':' + COLS[letterOffset + c1 - 1] + (r0 + rowOffset + rows - 1);
   }
 
-  // How many grid rows the content of e needs (never fewer than min).
+  // How many grid rows the content of e needs (never fewer than min). A "fixed" cell lays its
+  // content out in its own height (a preview takes what is left); it only grows, by whole
+  // rows, when its content does not fit in min rows, so no text is ever cut.
   function rowsNeeded(e, min) {
-    if (e.classList.contains('fixed')) return min;
+    if (e.classList.contains('fixed') && e.scrollHeight <= e.clientHeight + 1) return min;
     return Math.max(min, Math.ceil((e.scrollHeight - 1) / U));
   }
 
@@ -282,7 +287,7 @@
         { type: 'button', 'aria-expanded': String(state.menuOpen), 'aria-controls': 'panel' });
       toggle.onclick = () => { state.menuOpen = !state.menuOpen; renderAside(route()); };
       const bits = crumbBits(rt, true);
-      const trail = cell('bar-crumb', bits.length ? bits.join('<span>/</span>') : `<span class="muted">${esc(o.roleShort || [].concat(o.role).join(', '))}</span>`,
+      const trail = cell('bar-crumb', bits.length ? bits.join('<span>/</span>') : '<span class="here">home</span>',   // the role is already in the line above
         'nav', { 'aria-label': 'Breadcrumb' });
       aside.append(name, cv, toggle, trail);
       place(name, 1, 7, 1, 2, 0);
@@ -458,7 +463,7 @@
     }
     const e = cell('fixed', `<p class="k">${meta}</p><p class="card-title">${title}</p>`, 'a', { href: pageHref(p) });
     if (p.cover) {
-      e.append(h('img', { class: 'preview', src: pagePath(p) + p.cover, alt: p.coverAlt || '' }), h('p', { class: 'caption' }, desc));
+      e.append(h('img', { class: 'preview', loading: 'lazy', decoding: 'async', src: pagePath(p) + p.cover, alt: p.coverAlt || '' }), h('p', { class: 'caption' }, desc));
     } else {
       e.append(h('p', { class: 'pin-text' }, desc));
     }
@@ -506,7 +511,7 @@
   // opens the live simulation page. Shared by the "lab" and "case" layouts, unchanged.
   function recordedRun(p) {
     const wrap = h('a', { class: 'rec', href: simHref(p), 'aria-label': 'Open the live simulation' });
-    const v = h('video', { muted: '', playsinline: '', preload: 'auto', poster: p.poster || null, 'aria-hidden': 'true' });
+    const v = h('video', { muted: '', playsinline: '', preload: 'metadata', poster: p.poster || null, 'aria-hidden': 'true' });
     v.muted = true;
     v.src = p.video;
     wrap.append(v, h('span', { class: 'rec-badge' }, '● recording, not live'));
@@ -524,7 +529,7 @@
       const bands = [];
       const hm = SITE.home;
       const named = (b, name) => (b.tag = h('span', { class: 'block-tag' }, esc(name)), b);
-      const hero = named(B(cell('', `<h1>${esc(hm.headline)}</h1><p class="lede">${esc(hm.lede)}</p>`), L, 3), 'intro');
+      const hero = named(B(cell('', `<h1>${esc(hm.headline)}</h1><p class="lede">${esc(hm.lede)}</p>${heroActions()}`), L, 3), 'intro');
       // "now": a list of short items, each opening on its keyword in **bold**
       const nowHtml = [].concat(hm.now).map(t => `<p>${esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')}</p>`).join('');
       const now = named(B(cell('', `<div class="now-list">${nowHtml}</div><ul class="links"><li><a href="${esc(SITE.owner.cv)}" target="_blank" rel="noopener">↗ read cv</a></li></ul>`), R, 3), 'currently');
@@ -536,7 +541,7 @@
       // "on the bench": what I am looking for (home.seeking), then the pages in progress
       const sk = hm.seeking;
       const pageLink = path => { const r = routeFor(String(path).replace(/^\/+|\/+$/g, '') + '/'); return r && r.page ? `<a href="${pageHref(r.page)}">${esc(r.page.cardTitle || r.page.title)}</a>` : ''; };
-      const seeking = sk ? `<p class="k">${esc(sk.label || 'looking for')}</p><p class="card-title">${esc(sk.title)}</p>` +
+      const seeking = sk ? `<p class="card-title">${esc(sk.title)}</p>` +
         (sk.text ? `<p class="card-sum">${esc(sk.text)}</p>` : '') +
         (sk.items ? `<ul class="bench-list">${sk.items.map(x => `<li><b>${esc(x.label)}.</b> ${esc(x.text)}` +
           ((x.pages || []).length ? ` <span class="muted">(${x.pages.map(pageLink).filter(Boolean).join(', ')})</span>` : '') + '</li>').join('')}</ul>` : '') : '';
@@ -544,11 +549,13 @@
       const bench = [seeking, wipHtml].filter(Boolean).join('<br>') || `<p class="card-sum">${esc(hm.benchFallback || '')}</p>`;
       const pinned = pinnedPages();
       if (pinned.length) bands.push(pinned.map((p, i) => {
-        return named(pinnedCard(p, [T1, T2, T3][i]), `pinned #${i + 1}`);
+        const b = pinnedCard(p, [T1, T2, T3][i]);
+        b.eq = true;
+        return named(b, i === 0 ? 'selected work' : '');    // one name for the row; an empty tag keeps the card's own first line inside it
       }));
       bands.push([
-        named(B(cell('', bench), L, 3), 'on the bench'),
-        latest ? named(B(cell('', `${latest.date ? `<p class="k">${esc(latest.date)}</p>` : ''}<p class="card-title">${esc(latest.title)}</p><p class="card-sum">${esc(latest.summary || '')}</p>`, 'a', { href: pageHref(latest) }), R, 3), 'last entry') : null
+        named(B(cell('', bench), L, 3), sk ? (sk.label || 'looking for') : 'in progress'),
+        latest ? named(B(cell('', `${latest.date ? `<p class="k">${esc(latest.date)}</p>` : ''}<p class="card-title">${esc(latest.title)}</p><p class="card-sum">${esc(latest.summary || '')}</p>`, 'a', { href: pageHref(latest) }), R, 3), 'latest') : null
       ].filter(Boolean));
       return bands;
     }
@@ -564,9 +571,13 @@
       const hasPreview = p => p.video || (p.demo && window.DEMOS && DEMOS[p.demo] && DEMOS[p.demo].preview);
       for (let i = 0; i < kids.length; i += 3) {
         bands.push(kids.slice(i, i + 3).map((p, j) => {
-          if (!hasPreview(p) && !p.cover) return staticCard(p, [T1, T2, T3][j]);
-          const b = pinnedCard(p, [T1, T2, T3][j]);      // preview card, home format (cover image if no demo)
-          b.tag = h('span', { class: 'block-tag' }, hasPreview(p) ? 'interactive' : p.layout === 'document' ? 'document' : 'write-up');
+          let b;
+          if (!hasPreview(p) && !p.cover) b = staticCard(p, [T1, T2, T3][j]);
+          else {
+            b = pinnedCard(p, [T1, T2, T3][j]);      // preview card, home format (cover image if no demo)
+            b.tag = h('span', { class: 'block-tag' }, hasPreview(p) ? 'interactive' : p.layout === 'document' ? 'document' : 'write-up');
+          }
+          b.eq = true;
           return b;
         }));
       }
@@ -694,7 +705,8 @@
     addL(B(head, LM, hd.contact ? (MODE === 'desk' ? 4 : 9) : 2));
     // "photo": a square portrait at the top of the right column ({src, alt}; without src, the
     // owner's photo of site.json, or the placeholder)
-    if (d.photo) {
+    // no photo yet: no cell at all rather than a placeholder silhouette
+    if (d.photo && (d.photo.src || SITE.owner.photo)) {
       const ph = d.photo, src = ph.src ? base + ph.src : null;
       const el = cell('photo fixed role-photo', src ? `<img src="${esc(src)}" alt="${esc(ph.alt || 'Portrait of ' + SITE.owner.name.join(' '))}">` : photoHtml());
       addR(B(el, RA, MODE === 'desk' ? 4 : 8));
@@ -728,13 +740,14 @@
     return bands;
   }
 
-  // The owner's contact card, from site.json: "based" (one line or a list of lines) and the
-  // web profiles of "contact". No mail address or phone number is published.
+  // The owner's contact card, from site.json: "based" (one line or a list of lines), the
+  // email ("email" in owner, only if set) and the web profiles of "contact".
   // "cv": a link set at the end of the last row, on its right.
   function contactCard(cv, { seeking = true } = {}) {
     const o = SITE.owner, rows = [];
     if (o.seeking && seeking) rows.push(['seeking', esc(o.seeking), 'looking for']);
     if (o.based) rows.push(['based', [].concat(o.based).map(esc).join('<br>')]);
+    if (o.email) rows.push(['email', `<a href="mailto:${esc(o.email)}">${esc(o.email)}</a>`]);
     const web = o.contact.filter(c => /^https?:/.test(c.href || ''));
     if (web.length) rows.push(['profiles', web.map(c => `<a href="${esc(c.href)}" target="_blank" rel="noopener">${esc(c.label)}</a>`).join('<span class="sep"> · </span>')]);
     if (cv && rows.length) rows[rows.length - 1][1] = `<span>${rows[rows.length - 1][1]}</span>${cv}`;
@@ -743,6 +756,17 @@
   // The CV of site.json: opened in a new tab.
   const cvButton = (label = '↗ Read CV') =>
     `<a class="btn" href="${esc(SITE.owner.cv)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+  // Home headline: the ways to reach the owner, the CV first (filled), then the email if set,
+  // then the web profiles of "contact".
+  function heroActions() {
+    const o = SITE.owner;
+    const web = o.contact.filter(c => /^https?:/.test(c.href || ''));
+    return '<div class="case-actions hero-actions">' +
+      `<a class="btn case-demo" href="${esc(o.cv)}" target="_blank" rel="noopener">↗ Read my CV</a>` +
+      (o.email ? `<a class="btn" href="mailto:${esc(o.email)}">✉ Email me</a>` : '') +
+      web.map(c => `<a class="btn" href="${esc(c.href)}" target="_blank" rel="noopener">${esc(c.label.replace(/^↗\s*/, '↗ ').replace(/linkedin/i, 'LinkedIn').replace(/github/i, 'GitHub'))}</a>`).join('') +
+      '</div>';
+  }
 
   // A "role" page that gathers several engagements of the same kind (e.g. volunteer work):
   // the page header, then one big block per entry, in which the entry's own header, its
@@ -876,7 +900,7 @@
       `<h1>${esc(hd.title || p.title)}</h1>` +
       intro +
       (hd.badge ? `<p class="case-badge">${esc(hd.badge)}</p>` : '') +
-      (hasSim(p) && hd.access ? `<p class="case-access">${esc(hd.access)}</p>` : '') +
+      (hasSim(p) && hd.access ? `<p class="case-access">${esc(tapWords(hd.access))}</p>` : '') +
       '<div class="case-actions">' +
       (hasSim(p) ? `<a class="btn case-demo" href="${simHref(p)}">${esc(hd.demoButton || '▶ Open the interactive demo')}</a>` : '') +
       (p.pdf ? `<a class="btn" href="${esc(p.pdf)}" target="_blank" rel="noopener">${esc(hd.reportButton || '↗ Read the report')}</a>` : '') +
@@ -907,7 +931,7 @@
       if (d.preview && d.preview.label) host.append(h('p', { class: 'k' }, esc(d.preview.label)));
       host.append(recordedRun(p));
       cells.preview = [host, FULL, FULL, 8];
-      const hintHtml = d.hint ? `<p>${esc(d.hint.text)}</p>` + (d.hint.caption ? `<p class="caption">${esc(d.hint.caption)}</p>` : '') : '';
+      const hintHtml = d.hint ? `<p>${esc(tapWords(d.hint.text))}</p>` + (d.hint.caption ? `<p class="caption">${esc(d.hint.caption)}</p>` : '') : '';
       // "inPreview": the explanation sits in the preview block, right under the video
       if (d.hint && d.hint.inPreview) host.append(h('div', { class: 'case-hint in-preview' }, hintHtml));
       else if (d.hint) cells.hint = [cell('case-hint', hintHtml), FULL, FULL, 1];
@@ -1112,6 +1136,13 @@
           placeTag(b, r0);
           b.r0 = r0; b.rows = n;
           H = Math.max(H, r0 - r + n);
+        }
+        // cards side by side ("eq") share the height of the tallest one
+        const eq = band.filter(b => b.eq && !b.hidden);
+        const m = Math.max(0, ...eq.map(b => b.rows));
+        for (const b of eq) {
+          if (b.rows < m) { place(b.el, b.c[0] + 1, b.c[1] + 1, b.r0, m, letterOffset); b.rows = m; }
+          H = Math.max(H, b.r0 - r + m);
         }
         if (H) r += H + 1;
       }
@@ -1376,55 +1407,6 @@
     }, 150));
     await render();
     if (document.fonts) document.fonts.ready.then(() => { renderAside(route()); relayout(); });
-  }
-     // ---------------------------------------------------------------- snap to grid
-  // When scrolling stops, glide to a grid line so the cells sit exactly on the
-  // background grid again: back to the line just crossed if the page went at
-  // most SNAP_BACK of a cell past it, otherwise on to the next line.
-  const SNAP_BACK = 0.4;
-  let lastY = window.scrollY, dir = 1;                  // dir: 1 = scrolling down, -1 = up
-  window.addEventListener('scroll', () => {
-    const y = window.scrollY;
-    if (y !== lastY) dir = y > lastY ? 1 : -1;
-    lastY = y;
-  }, { passive: true });
-
-  function snapToGrid() {
-    if (MODE !== 'desk') return;                        // phones keep their own scrolling, momentum and pull-to-refresh
-    if (glide) return;                                  // our own glide is moving the page
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    const y = window.scrollY;
-    if (y <= 0 || y >= max - 1) return;                 // top and bottom of the page stay put
-    const rows = y / U;
-    const past = dir > 0 ? rows - Math.floor(rows) : Math.ceil(rows) - rows;  // fraction of a cell past the last line crossed
-    let target;
-    if (dir > 0) target = (past <= SNAP_BACK ? Math.floor(rows) : Math.ceil(rows)) * U;
-    else         target = (past <= SNAP_BACK ? Math.ceil(rows) : Math.floor(rows)) * U;
-    if (target > max) target -= U;
-    if (Math.abs(target - y) < 1) return;               // already aligned
-    if (reduceMotion) window.scrollTo(0, target); else glideTo(target);
-  }
-    // Our own glide instead of behavior: 'smooth', whose speed curve the browser imposes.
-  const GLIDE_MS = 450;                                 // duration: longer = softer
-  let glide = null;
-  function glideTo(target) {
-    const start = window.scrollY, dist = target - start, t0 = performance.now();
-    const step = now => {
-      const k = Math.min(1, (now - t0) / GLIDE_MS);
-      const e = (1 - Math.cos(Math.PI * k)) / 2;        // ease-in-out: starts and ends at zero speed
-      window.scrollTo(0, start + dist * e);
-      glide = k < 1 ? requestAnimationFrame(step) : null;
-    };
-    glide = requestAnimationFrame(step);
-  }
-  // any new gesture from the visitor stops the glide
-  ['wheel', 'touchstart', 'mousedown', 'keydown'].forEach(ev =>
-    window.addEventListener(ev, () => { if (glide) { cancelAnimationFrame(glide); glide = null; } }, { passive: true }));
-  if ('onscrollend' in window) {
-    window.addEventListener('scrollend', snapToGrid);   // Chrome, Firefox, recent Safari
-  } else {
-    let t;                                              // older Safari: wait for 150 ms of calm
-    window.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(snapToGrid, 150); }, { passive: true });
   }
   boot();
 })();

@@ -14,7 +14,7 @@
   "blocks": {
     "overview": {
       "label": "the project", "md": "overview.md", "list": true,
-      "image": "concertgebouw.jpg",
+      "image": "concertgebouw.webp",
       "imageAlt": "The main hall of the Concertgebouw in Amsterdam during a concert",
       "imageCaption": "The Concertgebouw, Amsterdam: the shoebox hall the model is based on."
     }
@@ -44,10 +44,10 @@
   "figure": {
     "label": "key result",
     "panels": [
-      { "src": "fig-a.png", "caption": "(a) initial layout χ₀" },
-      { "src": "fig-b.png", "caption": "(b) field |u₀|" },
-      { "src": "fig-c.png", "caption": "(c) optimized layout χₙ" },
-      { "src": "fig-d.png", "caption": "(d) field |uₙ|" }
+      { "src": "fig-a.webp", "caption": "(a) initial layout χ₀" },
+      { "src": "fig-b.webp", "caption": "(b) field |u₀|" },
+      { "src": "fig-c.webp", "caption": "(c) optimized layout χₙ" },
+      { "src": "fig-d.webp", "caption": "(d) field |uₙ|" }
     ],
     "caption": "Before (a, b) and after (c, d) optimization, with the same amount of material: the layout fragments and localizes, and the field spreads out with lower peaks. Team computation."
   },
@@ -112,7 +112,7 @@
     "label": "resources",
     "report": {
       "file": "report.pdf",
-      "thumb": "report-p1.png",
+      "thumb": "report-p1.webp",
       "title": "Controlling Indoor Acoustic Pollution by Optimal Placement of Absorbing Material",
       "meta": "contributions report, 11 pp., about 25 min",
       "readAndDownload": true,

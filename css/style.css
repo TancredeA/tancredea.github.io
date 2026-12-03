@@ -32,11 +32,12 @@
 
 html { background-color: var(--bg); }
 
-/* The grid is a fixed layer: it stays still while the cells scroll over it.
-   (A fixed pseudo-element rather than background-attachment: fixed, which iOS ignores.) */
+/* The grid scrolls with the page, so the cells always sit on its lines without the scroll
+   having to snap to them. */
+body { position: relative; min-height: 100vh; }
 body::before {
   content: '';
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
@@ -333,6 +334,8 @@ a.cell.sib, .sib { display: flex; flex-direction: column; justify-content: flex-
    Demo previews and interactive demos
    ------------------------------------------------------------------ */
 .preview { flex: 1 1 0; min-height: 0; width: 100%; display: block; margin: 8px 0; }
+/* in a card, the preview keeps some room: the card grows by whole rows instead (see rowsNeeded) */
+a.cell.fixed > .preview { min-height: calc(var(--u) * 1.5); }
 .caption { margin: 0; font: 12px/1.45 var(--mono); color: var(--muted); }
 video.preview { object-fit: contain; background: var(--bg); }
 img.preview { object-fit: cover; border: 1px solid var(--line); }
@@ -344,7 +347,7 @@ img.preview { object-fit: cover; border: 1px solid var(--line); }
   pointer-events: none;
 }
 /* pinned card without a preview: the description fills the preview area */
-.pin-text { flex: 1 1 0; min-height: 0; margin: 10px 0 0; font-size: 17px; line-height: 1.45; overflow: hidden; }
+.pin-text { flex: 1 0 auto; margin: 10px 0 0; font-size: 17px; line-height: 1.45; }
 
 /* Recorded run on a project page: the video links to the live simulation page */
 .rec { position: relative; display: block; width: min(100%, 720px); margin: 4px auto 0; border: 1px solid var(--ink); }
@@ -391,6 +394,7 @@ img.preview { object-fit: cover; border: 1px solid var(--line); }
 .case-head-airy .case-badge { align-self: flex-start; }
 .case-actions .case-demo { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .case-actions .case-demo:hover { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.hero-actions { margin-top: 1.1em; }
 
 .case-hint p { margin: 0; font-size: 14.5px; line-height: 1.45; }
 .case-hint .caption { margin-top: 2px; }
@@ -520,6 +524,9 @@ code.tex { font: 12px/1.5 var(--mono); white-space: pre-wrap; }
 .case-panels figcaption { margin-top: 4px; font: 12px/1.4 var(--mono); color: var(--ink); text-align: center; }
 
 @media (max-width: 959px) {
+  /* phones: no cell coordinates (they stay on desktop), so no room kept for them either */
+  .coord { display: none; }
+  .cell > .coord + .k, .cell > .coord + h1 { padding-right: 0; }
   .case-block-body { grid-template-columns: minmax(0, 1fr); }
   .case-block-fig { max-width: 320px; }
   .case-sub { grid-template-columns: minmax(0, 1fr); }
@@ -552,7 +559,7 @@ code.tex { font: 12px/1.5 var(--mono); white-space: pre-wrap; }
   a.bar-btn { display: flex; }
   .bar-toggle { color: var(--ink); }
   .bar-btn:hover, .bar-toggle[aria-expanded="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  .bar-crumb { gap: 6px; font: 12px/1 var(--mono); color: var(--muted); white-space: nowrap; padding-right: 7ch; }   /* room for the coordinates */
+  .bar-crumb { gap: 6px; font: 12px/1 var(--mono); color: var(--muted); white-space: nowrap; }
   .bar-crumb > * { flex: none; line-height: 1.2; }
   .bar-crumb > :last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--ink); }
   .bar-crumb a { color: var(--ink); text-decoration: none; }
@@ -592,9 +599,6 @@ code.tex { font: 12px/1.5 var(--mono); white-space: pre-wrap; }
   .contact-box.fixed dl.contact-card dd { font-size: calc(var(--u) * 0.35); line-height: 1.38; }
   .contact-box.fixed > .case-actions { padding-top: calc(var(--u) * 0.2); }
   .contact-box.fixed .btn { font-size: calc(var(--u) * 0.31); padding: calc(var(--u) * 0.13) calc(var(--u) * 0.26); }
-  /* square preview cards: the summary keeps at most 4 lines so the cover keeps some room */
-  a.cell.fixed > .caption, a.cell.fixed > .pin-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-  a.cell.fixed > .preview { min-height: calc(var(--u) * 1.5); }
   .lede { font-size: 17px; }
 }
 

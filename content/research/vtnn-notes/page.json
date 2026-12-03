@@ -87,7 +87,7 @@
       "label": "my reading",
       "md": "reading.md",
       "list": true,
-      "image": "fig-spiral.png",
+      "image": "fig-spiral.webp",
       "imageAlt": "Three intertwined spirals of red, green and blue points, with the decision regions learned by the tensor neural network",
       "imageCaption": "Three intertwined spirals, classified at about 95 %: the entropy of the trained weights stays near 0.7–0.8. Fig. 13 of Jahromi & Orús (2024), CC BY-NC-ND 4.0."
     },
@@ -147,7 +147,7 @@
     "documents": [
       {
         "file": "report.pdf",
-        "thumb": "report-p1.png",
+        "thumb": "report-p1.webp",
         "title": "Critical Analysis: On Variational Tensor Neural Networks for Deep Learning",
         "meta": "written analysis, 6 pp., June 2026",
         "readAndDownload": true,
