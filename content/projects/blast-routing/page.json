@@ -109,7 +109,7 @@
     "label": "resources",
     "report": {
       "file": "report.pdf",
-      "thumb": "report-p1.png",
+      "thumb": "report-p1.webp",
       "title": "Optimal Routing under Blast-Exposure Constraints",
       "meta": "public version, 27 pp., about 30 min",
       "readAndDownload": true,

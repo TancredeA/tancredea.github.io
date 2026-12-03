@@ -8,6 +8,9 @@
   const COLS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const DESK_MIN = 960;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // touch screens: "click" in a text reads "tap"
+  const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const tapWords = t => touch ? String(t).replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap') : t;
 
   let SITE = null;
   let MODE = 'desk';
@@ -63,9 +66,11 @@
     co.textContent = COLS[letterOffset + c0 - 1] + (r0 + rowOffset) + ':' + COLS[letterOffset + c1 - 1] + (r0 + rowOffset + rows - 1);
   }
 
-  // How many grid rows the content of e needs (never fewer than min).
+  // How many grid rows the content of e needs (never fewer than min). A "fixed" cell lays its
+  // content out in its own height (a preview takes what is left); it only grows, by whole
+  // rows, when its content does not fit in min rows, so no text is ever cut.
   function rowsNeeded(e, min) {
-    if (e.classList.contains('fixed')) return min;
+    if (e.classList.contains('fixed') && e.scrollHeight <= e.clientHeight + 1) return min;
     return Math.max(min, Math.ceil((e.scrollHeight - 1) / U));
   }
 
@@ -271,30 +276,22 @@
       place(menu, 2, 5, rMenu, rContact - rMenu, 0);
       place(contact, 2, 5, rContact, contactRows, 0);
     } else {
-      // Phones: a header of 10 x 3 cells that stays at the top of the screen (A1:J3): the
-      // name and role, "read cv", the menu button, and the breadcrumb
-      // (the role on the home page). The menu button opens a drawer under the header, over
-      // the page: the pages, then the contact card.
-      state.rowOff = 3;
+      // Phones: a header of 10 x 2 cells that stays at the top of the screen (A1:J2): the
+      // name and role, "read cv" and the menu button (no breadcrumb: the menu shows where the
+      // page is). The menu button opens a drawer under the header, over the page: the pages,
+      // then the contact card.
+      state.rowOff = 2;
       const name = cell('bar-name', `<a class="bar-who" href="${HOME}">${o.name.map(esc).join(' ')}</a><span class="bar-role">${esc(o.roleShort || [].concat(o.role).join(', '))}</span>`);
       const cv = cell('bar-btn', '↗ read cv', 'a', { href: o.cv, target: '_blank', rel: 'noopener' });
       const toggle = cell('bar-btn bar-toggle', `menu ${state.menuOpen ? '−' : '+'}`, 'button',
         { type: 'button', 'aria-expanded': String(state.menuOpen), 'aria-controls': 'panel' });
       toggle.onclick = () => { state.menuOpen = !state.menuOpen; renderAside(route()); };
-      const bits = crumbBits(rt, true);
-      const trail = cell('bar-crumb', bits.length ? bits.join('<span>/</span>') : `<span class="muted">${esc(o.roleShort || [].concat(o.role).join(', '))}</span>`,
-        'nav', { 'aria-label': 'Breadcrumb' });
-      aside.append(name, cv, toggle, trail);
+      aside.append(name, cv, toggle);
       place(name, 1, 7, 1, 2, 0);
       place(cv, 8, 10, 1, 1, 0);
       place(toggle, 8, 10, 2, 1, 0);
-      place(trail, 1, 10, 3, 1, 0);
-      // a breadcrumb too long for its row loses its first names, then the last one is cut
-      const items = () => [...trail.children].filter(e => !e.classList.contains('coord'));
-      const cut = () => { const l = items().pop(); return l.scrollWidth > l.clientWidth; };
-      while (items().length > 1 && cut()) { items()[0].remove(); items()[0].remove(); }
       if (!state.menuOpen) return;
-      // the drawer is its own grid, from row 4 of the page (rowOffset 3 for the coordinates);
+      // the drawer is its own grid, from row 3 of the page (rowOffset 2 for the coordinates);
       // a tap on the veiled page around it closes it
       const panel = h('div', { class: 'panel', id: 'panel' });
       panel.addEventListener('click', e => { if (e.target === panel) { state.menuOpen = false; renderAside(route()); } });
@@ -303,11 +300,11 @@
       const contact = cell('contact contact-box', '<p class="k">contact</p>' + contactCard() + `<div class="case-actions">${cvButton()}</div>`);
       panel.append(menu, contact);
       aside.append(panel);
-      place(menu, 1, 10, 1, 1, 0, 3);
+      place(menu, 1, 10, 1, 1, 0, 2);
       const mr = rowsNeeded(menu, 1);
-      place(menu, 1, 10, 1, mr, 0, 3);
-      place(contact, 1, 10, mr + 1, 1, 0, 3);
-      place(contact, 1, 10, mr + 1, rowsNeeded(contact, 2), 0, 3);
+      place(menu, 1, 10, 1, mr, 0, 2);
+      place(contact, 1, 10, mr + 1, 1, 0, 2);
+      place(contact, 1, 10, mr + 1, rowsNeeded(contact, 2), 0, 2);
     }
   }
 
@@ -325,20 +322,6 @@
   }
   const L = [0, 8], R = [10, 13], FULL = [0, 13], T1 = [0, 3], T2 = [5, 8], T3 = [10, 13];
 
-  // The path to the page shown, home left out; "short": the menu titles of the pages.
-  function crumbBits(rt, short) {
-    const bits = [];
-    const deep = rt.type === 'child' || rt.type === 'sim';
-    const title = p => esc(short && p.menuTitle || p.title);
-    if (rt.section) bits.push(deep ? `<a href="${sectionHref(rt.section)}">${esc(rt.section.title)}</a>` : `<span class="here">${esc(rt.section.title)}</span>`);
-    if (rt.type === 'child') bits.push(`<span class="here">${title(rt.page)}</span>`);
-    if (rt.type === 'sim') bits.push(`<a href="${pageHref(rt.page)}">${title(rt.page)}</a>`, '<span class="here">simulation</span>');
-    return bits;
-  }
-  function crumb(rt) {
-    const bits = [`<a href="${HOME}" class="crumb-home">home</a>`].concat(crumbBits(rt));
-    return B(cell('crumb', bits.join('<span>/</span>'), 'nav', { 'aria-label': 'Breadcrumb' }), FULL, 1);
-  }
 
   function metaBlock(p) {
     const rows = [];
@@ -443,6 +426,8 @@
   }
   const projectTags = p => p.tags && p.tags.length
     ? `<p class="card-tags">${p.tags.map(t => `<b>${esc(t)}</b>`).join(' · ')}</p>` : '';
+  // the key result of a page ("proof" in site.json: {value, label}), on its cards
+  const projectProof = p => p.proof ? `<p class="card-proof"><b>${esc(p.proof.value)}</b> ${esc(p.proof.label)}</p>` : '';
 
   function pinnedCard(p, c) {
     const meta = projectMeta(p);
@@ -452,17 +437,17 @@
       const b = previewCard(p, '', c);           // the preview card itself, untouched
       b.el.querySelector('.k').innerHTML = meta;
       b.el.querySelector('.card-title').innerHTML = title;
-      b.el.insertAdjacentHTML('beforeend', projectTags(p));     // keywords at the bottom
+      b.el.insertAdjacentHTML('beforeend', projectProof(p) + projectTags(p));     // key result, then keywords at the bottom
       b.el.querySelector('.caption').innerHTML = desc;
       return b;
     }
     const e = cell('fixed', `<p class="k">${meta}</p><p class="card-title">${title}</p>`, 'a', { href: pageHref(p) });
     if (p.cover) {
-      e.append(h('img', { class: 'preview', src: pagePath(p) + p.cover, alt: p.coverAlt || '' }), h('p', { class: 'caption' }, desc));
+      e.append(h('img', { class: 'preview', loading: 'lazy', decoding: 'async', src: pagePath(p) + p.cover, alt: p.coverAlt || '' }), h('p', { class: 'caption' }, desc));
     } else {
       e.append(h('p', { class: 'pin-text' }, desc));
     }
-    e.insertAdjacentHTML('beforeend', projectTags(p));
+    e.insertAdjacentHTML('beforeend', projectProof(p) + projectTags(p));
     return B(e, c, cardRows());
   }
 
@@ -471,7 +456,7 @@
   function staticCard(p, c) {
     const kind = p.layout === 'document' ? 'document' : p.status === 'wip' ? 'in progress' : 'write-up';
     const meta = projectMeta(p);
-    const e = cell(MODE === 'desk' ? '' : 'fixed', (meta ? `<p class="k">${meta}</p>` : '') + `<p class="card-title">${esc(p.title)}</p><p class="card-sum">${val(p.summary || '')}</p>${projectTags(p)}`, 'a', { href: pageHref(p) });
+    const e = cell(MODE === 'desk' ? '' : 'fixed', (meta ? `<p class="k">${meta}</p>` : '') + `<p class="card-title">${esc(p.title)}</p><p class="card-sum">${val(p.summary || '')}</p>${projectProof(p)}${projectTags(p)}`, 'a', { href: pageHref(p) });
     const b = B(e, c, MODE === 'desk' ? 4 : cardRows());     // phones: a square too
     b.tag = h('span', { class: 'block-tag' }, kind);
     return b;
@@ -506,7 +491,7 @@
   // opens the live simulation page. Shared by the "lab" and "case" layouts, unchanged.
   function recordedRun(p) {
     const wrap = h('a', { class: 'rec', href: simHref(p), 'aria-label': 'Open the live simulation' });
-    const v = h('video', { muted: '', playsinline: '', preload: 'auto', poster: p.poster || null, 'aria-hidden': 'true' });
+    const v = h('video', { muted: '', playsinline: '', preload: 'metadata', poster: p.poster || null, 'aria-hidden': 'true' });
     v.muted = true;
     v.src = p.video;
     wrap.append(v, h('span', { class: 'rec-badge' }, '● recording, not live'));
@@ -524,9 +509,10 @@
       const bands = [];
       const hm = SITE.home;
       const named = (b, name) => (b.tag = h('span', { class: 'block-tag' }, esc(name)), b);
-      const hero = named(B(cell('', `<h1>${esc(hm.headline)}</h1><p class="lede">${esc(hm.lede)}</p>`), L, 3), 'intro');
+      const seekLine = SITE.owner.seeking ? `<p class="hero-seeking"><span class="hero-seeking-k">looking for</span> ${esc(SITE.owner.seeking)}</p>` : '';
+      const hero = named(B(cell('', `<h1>${esc(hm.headline)}</h1><p class="lede">${esc(hm.lede)}</p>${seekLine}${heroActions()}`), L, 3), 'intro');
       // "now": a list of short items, each opening on its keyword in **bold**
-      const nowHtml = [].concat(hm.now).map(t => `<p>${esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')}</p>`).join('');
+      const nowHtml = [].concat(hm.now).map(t => `<p>${esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')}</p>`).join('');
       const now = named(B(cell('', `<div class="now-list">${nowHtml}</div><ul class="links"><li><a href="${esc(SITE.owner.cv)}" target="_blank" rel="noopener">↗ read cv</a></li></ul>`), R, 3), 'currently');
       bands.push([hero, now]);
       const pages = allPages();
@@ -536,7 +522,7 @@
       // "on the bench": what I am looking for (home.seeking), then the pages in progress
       const sk = hm.seeking;
       const pageLink = path => { const r = routeFor(String(path).replace(/^\/+|\/+$/g, '') + '/'); return r && r.page ? `<a href="${pageHref(r.page)}">${esc(r.page.cardTitle || r.page.title)}</a>` : ''; };
-      const seeking = sk ? `<p class="k">${esc(sk.label || 'looking for')}</p><p class="card-title">${esc(sk.title)}</p>` +
+      const seeking = sk ? `<p class="card-title">${esc(sk.title)}</p>` +
         (sk.text ? `<p class="card-sum">${esc(sk.text)}</p>` : '') +
         (sk.items ? `<ul class="bench-list">${sk.items.map(x => `<li><b>${esc(x.label)}.</b> ${esc(x.text)}` +
           ((x.pages || []).length ? ` <span class="muted">(${x.pages.map(pageLink).filter(Boolean).join(', ')})</span>` : '') + '</li>').join('')}</ul>` : '') : '';
@@ -544,16 +530,18 @@
       const bench = [seeking, wipHtml].filter(Boolean).join('<br>') || `<p class="card-sum">${esc(hm.benchFallback || '')}</p>`;
       const pinned = pinnedPages();
       if (pinned.length) bands.push(pinned.map((p, i) => {
-        return named(pinnedCard(p, [T1, T2, T3][i]), `pinned #${i + 1}`);
+        const b = pinnedCard(p, [T1, T2, T3][i]);
+        b.eq = true;
+        return named(b, i === 0 ? 'selected work' : '');    // one name for the row; an empty tag keeps the card's own first line inside it
       }));
       bands.push([
-        named(B(cell('', bench), L, 3), 'on the bench'),
-        latest ? named(B(cell('', `${latest.date ? `<p class="k">${esc(latest.date)}</p>` : ''}<p class="card-title">${esc(latest.title)}</p><p class="card-sum">${esc(latest.summary || '')}</p>`, 'a', { href: pageHref(latest) }), R, 3), 'last entry') : null
+        named(B(cell('', bench), L, 3), sk ? (sk.label || 'looking for') : 'in progress'),
+        latest ? named(B(cell('', `${latest.date ? `<p class="k">${esc(latest.date)}</p>` : ''}<p class="card-title">${esc(latest.title)}</p><p class="card-sum">${esc(latest.summary || '')}</p>`, 'a', { href: pageHref(latest) }), R, 3), 'latest') : null
       ].filter(Boolean));
       return bands;
     }
 
-    const bands = MODE === 'desk' ? [[crumb(rt)]] : [];   // phones: the breadcrumb is in the header
+    const bands = [];   // no breadcrumb: the menu on the left (the drawer on phones) shows where the page is
 
     if (rt.type === 'section') {
       const s = rt.section;
@@ -564,9 +552,13 @@
       const hasPreview = p => p.video || (p.demo && window.DEMOS && DEMOS[p.demo] && DEMOS[p.demo].preview);
       for (let i = 0; i < kids.length; i += 3) {
         bands.push(kids.slice(i, i + 3).map((p, j) => {
-          if (!hasPreview(p) && !p.cover) return staticCard(p, [T1, T2, T3][j]);
-          const b = pinnedCard(p, [T1, T2, T3][j]);      // preview card, home format (cover image if no demo)
-          b.tag = h('span', { class: 'block-tag' }, hasPreview(p) ? 'interactive' : p.layout === 'document' ? 'document' : 'write-up');
+          let b;
+          if (!hasPreview(p) && !p.cover) b = staticCard(p, [T1, T2, T3][j]);
+          else {
+            b = pinnedCard(p, [T1, T2, T3][j]);      // preview card, home format (cover image if no demo)
+            b.tag = h('span', { class: 'block-tag' }, hasPreview(p) ? 'interactive' : p.layout === 'document' ? 'document' : 'write-up');
+          }
+          b.eq = true;
           return b;
         }));
       }
@@ -576,7 +568,7 @@
     const p = rt.page;
     if (rt.type === 'child' && p.layout === 'case') return bands.concat(await caseBands(rt));
     if ((rt.type === 'child' || rt.type === 'single') && p.layout === 'role') return bands.concat(await roleBands(rt));
-    const body = await loadMd(p);
+    const body = rt.type === 'sim' ? '' : await loadMd(p);     // the simulation page has no text of its own
     const bodyBlock = B(cell('', `<div class="prose">${body}</div>`), L, 6);
 
     if (rt.type === 'single') {
@@ -694,7 +686,8 @@
     addL(B(head, LM, hd.contact ? (MODE === 'desk' ? 4 : 9) : 2));
     // "photo": a square portrait at the top of the right column ({src, alt}; without src, the
     // owner's photo of site.json, or the placeholder)
-    if (d.photo) {
+    // no photo yet: no cell at all rather than a placeholder silhouette
+    if (d.photo && (d.photo.src || SITE.owner.photo)) {
       const ph = d.photo, src = ph.src ? base + ph.src : null;
       const el = cell('photo fixed role-photo', src ? `<img src="${esc(src)}" alt="${esc(ph.alt || 'Portrait of ' + SITE.owner.name.join(' '))}">` : photoHtml());
       addR(B(el, RA, MODE === 'desk' ? 4 : 8));
@@ -728,13 +721,14 @@
     return bands;
   }
 
-  // The owner's contact card, from site.json: "based" (one line or a list of lines) and the
-  // web profiles of "contact". No mail address or phone number is published.
+  // The owner's contact card, from site.json: "based" (one line or a list of lines), the
+  // email ("email" in owner, only if set) and the web profiles of "contact".
   // "cv": a link set at the end of the last row, on its right.
   function contactCard(cv, { seeking = true } = {}) {
     const o = SITE.owner, rows = [];
     if (o.seeking && seeking) rows.push(['seeking', esc(o.seeking), 'looking for']);
     if (o.based) rows.push(['based', [].concat(o.based).map(esc).join('<br>')]);
+    if (o.email) rows.push(['email', `<a href="mailto:${esc(o.email)}">${esc(o.email)}</a>`]);
     const web = o.contact.filter(c => /^https?:/.test(c.href || ''));
     if (web.length) rows.push(['profiles', web.map(c => `<a href="${esc(c.href)}" target="_blank" rel="noopener">${esc(c.label)}</a>`).join('<span class="sep"> · </span>')]);
     if (cv && rows.length) rows[rows.length - 1][1] = `<span>${rows[rows.length - 1][1]}</span>${cv}`;
@@ -743,6 +737,17 @@
   // The CV of site.json: opened in a new tab.
   const cvButton = (label = '↗ Read CV') =>
     `<a class="btn" href="${esc(SITE.owner.cv)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+  // Home headline: the ways to reach the owner, the CV first (filled), then the email if set,
+  // then the web profiles of "contact".
+  function heroActions() {
+    const o = SITE.owner;
+    const web = o.contact.filter(c => /^https?:/.test(c.href || ''));
+    return '<div class="case-actions hero-actions">' +
+      `<a class="btn case-demo" href="${esc(o.cv)}" target="_blank" rel="noopener">↗ Read my CV</a>` +
+      (o.email ? `<a class="btn" href="mailto:${esc(o.email)}">✉ Email me</a>` : '') +
+      web.map(c => `<a class="btn" href="${esc(c.href)}" target="_blank" rel="noopener">${esc(c.label.replace(/^↗\s*/, '↗ ').replace(/linkedin/i, 'LinkedIn').replace(/github/i, 'GitHub'))}</a>`).join('') +
+      '</div>';
+  }
 
   // A "role" page that gathers several engagements of the same kind (e.g. volunteer work):
   // the page header, then one big block per entry, in which the entry's own header, its
@@ -876,7 +881,7 @@
       `<h1>${esc(hd.title || p.title)}</h1>` +
       intro +
       (hd.badge ? `<p class="case-badge">${esc(hd.badge)}</p>` : '') +
-      (hasSim(p) && hd.access ? `<p class="case-access">${esc(hd.access)}</p>` : '') +
+      (hasSim(p) && hd.access ? `<p class="case-access">${esc(tapWords(hd.access))}</p>` : '') +
       '<div class="case-actions">' +
       (hasSim(p) ? `<a class="btn case-demo" href="${simHref(p)}">${esc(hd.demoButton || '▶ Open the interactive demo')}</a>` : '') +
       (p.pdf ? `<a class="btn" href="${esc(p.pdf)}" target="_blank" rel="noopener">${esc(hd.reportButton || '↗ Read the report')}</a>` : '') +
@@ -907,7 +912,7 @@
       if (d.preview && d.preview.label) host.append(h('p', { class: 'k' }, esc(d.preview.label)));
       host.append(recordedRun(p));
       cells.preview = [host, FULL, FULL, 8];
-      const hintHtml = d.hint ? `<p>${esc(d.hint.text)}</p>` + (d.hint.caption ? `<p class="caption">${esc(d.hint.caption)}</p>` : '') : '';
+      const hintHtml = d.hint ? `<p>${esc(tapWords(d.hint.text))}</p>` + (d.hint.caption ? `<p class="caption">${esc(d.hint.caption)}</p>` : '') : '';
       // "inPreview": the explanation sits in the preview block, right under the video
       if (d.hint && d.hint.inPreview) host.append(h('div', { class: 'case-hint in-preview' }, hintHtml));
       else if (d.hint) cells.hint = [cell('case-hint', hintHtml), FULL, FULL, 1];
@@ -1113,6 +1118,13 @@
           b.r0 = r0; b.rows = n;
           H = Math.max(H, r0 - r + n);
         }
+        // cards side by side ("eq") share the height of the tallest one
+        const eq = band.filter(b => b.eq && !b.hidden);
+        const m = Math.max(0, ...eq.map(b => b.rows));
+        for (const b of eq) {
+          if (b.rows < m) { place(b.el, b.c[0] + 1, b.c[1] + 1, b.r0, m, letterOffset); b.rows = m; }
+          H = Math.max(H, b.r0 - r + m);
+        }
         if (H) r += H + 1;
       }
     }
@@ -1237,6 +1249,55 @@
     rot.raf = requestAnimationFrame(loop);
   }
 
+  // ---------------------------------------------------------------- table of contents
+  // A page with three headings or more lists them: on desktop in a bar at the top of the page,
+  // which stays at the top of the screen; on phones in a cell under the page's first blocks.
+  // The links scroll to the heading, under whatever stays on top of the screen.
+  function tableOfContents(rt) {
+    if (rt.type !== 'child' && rt.type !== 'single') return;
+    const main = $('#main');
+    // the parts of the page, in their order on the grid: not the band of the title (title and
+    // facts), nor blocks kept off the page (details not opened yet)
+    const pos = x => [parseInt(x.el.style.gridRow, 10) || 0, parseInt(x.el.style.gridColumn, 10) || 0];
+    const heads = state.bands.filter(b => !b.some(x => x.el.querySelector('h1'))).flat()
+      .filter(x => !x.hidden && x.tag && x.tag.tagName === 'H2')
+      .sort((a, b) => pos(a)[0] - pos(b)[0] || pos(a)[1] - pos(b)[1]).map(x => x.tag);
+    if (heads.length < 3) return;
+    const links = heads.map(e => `<a class="toc-link" href="${esc(location.pathname)}#${e.id}">${esc(e.textContent)}</a>`);
+    let box;
+    if (MODE === 'desk') {
+      box = cell('toc-bar', '<span class="toc-k">on this page</span>' + links.join(''), 'nav', { 'aria-label': 'On this page' });
+      state.bands.unshift([B(box, FULL, 1)]);
+      main.append(box);
+    } else {
+      box = cell('toc', `<ul class="links">${links.map(l => `<li>${l}</li>`).join('')}</ul>`, 'nav', { 'aria-label': 'On this page' });
+      const b = B(box, FULL, 1);
+      b.tag = h('span', { class: 'block-tag' }, 'on this page');
+      state.bands.splice(1, 0, [b]);
+      main.append(box, b.tag);
+    }
+    box.addEventListener('click', e => {
+      const a = e.target.closest('a.toc-link');
+      if (!a) return;
+      e.preventDefault(); e.stopPropagation();
+      if (!scrollToHeading(a.hash.slice(1), true)) return;
+      history.replaceState(null, '', location.pathname + location.search + a.hash);   // not a bare hash: <base> points at the site root
+    });
+    relayout();
+  }
+
+  // Scrolls to the heading with this id, just under what stays on top of the screen (the
+  // contents bar on desktop, the header on phones). False if there is no such heading.
+  function scrollToHeading(id, smooth) {
+    const target = id && document.getElementById(id);
+    if (!target) return false;
+    const bar = MODE === 'desk' ? $('#main .toc-bar') : $('#aside');
+    const top = bar ? bar.getBoundingClientRect().bottom : 0;
+    const y = window.scrollY + target.getBoundingClientRect().top - Math.max(0, top) - 8;
+    window.scrollTo({ top: y, behavior: smooth && !reduceMotion ? 'smooth' : 'auto' });
+    return true;
+  }
+
   // ---------------------------------------------------------------- render
   let renderId = 0;
   async function render() {
@@ -1260,12 +1321,26 @@
       x.tag = h('span', { class: 'block-tag' }, first.innerHTML);
       first.remove();
     }));
+    // Those names are the page's headings (h2), each with an anchor (#the-project, ...);
+    // an empty name stays a plain span.
+    const slugs = new Set();
+    bands.forEach(b => b.forEach(x => {
+      // not the label over the page title (it would come before the h1), nor the page links
+      if (!x.tag || !x.tag.textContent.trim() || x.el.querySelector('h1') || x.el.classList.contains('sib')) return;
+      let id = x.tag.textContent.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'part';
+      while (slugs.has(id)) id += '-2';
+      slugs.add(id);
+      x.tag = h('h2', { class: 'block-tag', id }, x.tag.innerHTML);
+    }));
     bands.forEach(b => b.forEach(x => { main.append(x.el); if (x.tag) main.append(x.tag); }));
     state.footer = MODE === 'desk' ? null : footer(rt);
     if (state.footer) main.append(...[state.footer.nav, state.footer.contact].filter(Boolean));
     state.bands = bands;
     layout();
+    tableOfContents(rt);
     fitFormulas();
+    // an address with #part (a shared link): the page is drawn now, go to that part
+    if (location.hash.length > 1) requestAnimationFrame(() => scrollToHeading(decodeURIComponent(location.hash.slice(1)), false));
     // formula widths change once the KaTeX fonts have loaded: fit them again then
     if (document.fonts) document.fonts.ready.then(() => { if (id === renderId) fitFormulas(); });
     main.querySelectorAll('img').forEach(img => { if (!img.complete) img.addEventListener('load', relayout); });
@@ -1376,55 +1451,6 @@
     }, 150));
     await render();
     if (document.fonts) document.fonts.ready.then(() => { renderAside(route()); relayout(); });
-  }
-     // ---------------------------------------------------------------- snap to grid
-  // When scrolling stops, glide to a grid line so the cells sit exactly on the
-  // background grid again: back to the line just crossed if the page went at
-  // most SNAP_BACK of a cell past it, otherwise on to the next line.
-  const SNAP_BACK = 0.4;
-  let lastY = window.scrollY, dir = 1;                  // dir: 1 = scrolling down, -1 = up
-  window.addEventListener('scroll', () => {
-    const y = window.scrollY;
-    if (y !== lastY) dir = y > lastY ? 1 : -1;
-    lastY = y;
-  }, { passive: true });
-
-  function snapToGrid() {
-    if (MODE !== 'desk') return;                        // phones keep their own scrolling, momentum and pull-to-refresh
-    if (glide) return;                                  // our own glide is moving the page
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    const y = window.scrollY;
-    if (y <= 0 || y >= max - 1) return;                 // top and bottom of the page stay put
-    const rows = y / U;
-    const past = dir > 0 ? rows - Math.floor(rows) : Math.ceil(rows) - rows;  // fraction of a cell past the last line crossed
-    let target;
-    if (dir > 0) target = (past <= SNAP_BACK ? Math.floor(rows) : Math.ceil(rows)) * U;
-    else         target = (past <= SNAP_BACK ? Math.ceil(rows) : Math.floor(rows)) * U;
-    if (target > max) target -= U;
-    if (Math.abs(target - y) < 1) return;               // already aligned
-    if (reduceMotion) window.scrollTo(0, target); else glideTo(target);
-  }
-    // Our own glide instead of behavior: 'smooth', whose speed curve the browser imposes.
-  const GLIDE_MS = 450;                                 // duration: longer = softer
-  let glide = null;
-  function glideTo(target) {
-    const start = window.scrollY, dist = target - start, t0 = performance.now();
-    const step = now => {
-      const k = Math.min(1, (now - t0) / GLIDE_MS);
-      const e = (1 - Math.cos(Math.PI * k)) / 2;        // ease-in-out: starts and ends at zero speed
-      window.scrollTo(0, start + dist * e);
-      glide = k < 1 ? requestAnimationFrame(step) : null;
-    };
-    glide = requestAnimationFrame(step);
-  }
-  // any new gesture from the visitor stops the glide
-  ['wheel', 'touchstart', 'mousedown', 'keydown'].forEach(ev =>
-    window.addEventListener(ev, () => { if (glide) { cancelAnimationFrame(glide); glide = null; } }, { passive: true }));
-  if ('onscrollend' in window) {
-    window.addEventListener('scrollend', snapToGrid);   // Chrome, Firefox, recent Safari
-  } else {
-    let t;                                              // older Safari: wait for 150 ms of calm
-    window.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(snapToGrid, 150); }, { passive: true });
   }
   boot();
 })();
