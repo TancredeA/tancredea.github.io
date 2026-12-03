@@ -403,15 +403,29 @@ h2.block-tag { font-weight: 400; }
 .case-access { margin: 0.3em 0 0.25em; font-size: 13px; line-height: 1.4; }
 .case-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .case-actions .btn { text-decoration: none; display: inline-block; padding: 6px 10px; }
-/* header with more air between its lines ("class": "case-head-airy" in page.json) */
-.case-head-airy { display: flex; flex-direction: column; justify-content: space-between; }   /* lines spread over the cell */
-.case-head-airy > * { margin-top: 0; margin-bottom: 0; }
-.case-head-airy .case-badge { align-self: flex-start; }
+/* Header blocks (project and role pages, home intro), one rule for all: the title and its
+   text at the top; the actions (hint, buttons, then tags) at the bottom, with the same gaps
+   everywhere. A cell is a whole number of grid rows, so up to a row is left over: it goes
+   between the two groups, never under the last line. */
+.case-head:not(.contact-box), .hero { display: flex; flex-direction: column; }
+.case-head .case-badge { align-self: flex-start; }
+.case-head > .case-access, .case-head > .case-actions, .hero > .hero-seeking { margin-top: auto; padding-top: 16px; }
+.case-head > .case-access { margin-bottom: 0; }
+.case-head > .case-access + .case-actions { margin-top: 10px; padding-top: 0; }
+.case-head > .case-tags { margin-top: auto; padding-top: 16px; }      /* tags alone: they are the bottom group */
+.case-head > .case-actions ~ .case-tags { margin-top: 12px; padding-top: 0; }
+.hero > .hero-seeking + .hero-actions { margin-top: 12px; }
+/* a header with nothing to put at the bottom (title and text only): the room left over is
+   split above and below it
+   (auto margins rather than centring: with no room left they are 0, never negative, so a
+   header taller than its cell while it is measured is not pushed above its top edge) */
+.case-head:not(.contact-box):not(:has(> .case-access, > .case-actions, > .case-tags)) > h1 { margin-top: auto; }
+.case-head:not(.contact-box):not(:has(> .case-access, > .case-actions, > .case-tags)) > :last-child { margin-bottom: auto; }
 .case-actions .case-demo { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .case-actions .case-demo:hover { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-.hero-actions { margin-top: 1.1em; }
+.hero-actions { margin-top: 16px; }
 /* home headline: what I am looking for, between the lede and the buttons */
-.hero-seeking { margin: 0.9em 0 0; font-size: 15.5px; line-height: 1.4; }
+.hero-seeking { margin: 0; font-size: 15.5px; line-height: 1.4; }
 .hero-seeking-k { display: inline-block; margin-right: 0.6ch; font: 12px/1 var(--mono); color: var(--accent); }
 .now-list a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 2px; }
 
