@@ -1,0 +1,86 @@
+---
+// The page frame: the left sheet (name, pages, the parts of the page, contact) on desktop,
+// the header and its menu on phones, the content, and the footer on phones.
+import { site, esc, meta, pageHref, sectionHref, asset } from '../lib/site.mjs';
+import { contactCard, cvButton, footerNav } from '../lib/blocks.mjs';
+import '../styles/site.css';
+import 'katex/dist/katex.min.css';
+
+const { rt, toc = [] } = Astro.props;
+const S = site(), o = S.owner;
+const m = meta(rt);
+const url = new URL(Astro.url.pathname, S.baseUrl).href;
+const image = m.image ? new URL(asset(m.image), S.baseUrl).href : null;
+
+// pages: home, then each section; the current section unfolded with its pages (a section's
+// "+" / "−" folds it, without JavaScript: a details element)
+const onPage = rt.type === 'child' || rt.type === 'sim';
+function tree() {
+  const li = [`<li><a href="/" class="${rt.type === 'home' ? 'trail current' : ''}"${rt.type === 'home' ? ' aria-current="page"' : ''}>  home</a></li>`];
+  for (const s of S.sections) {
+    const here = rt.section === s;
+    const cls = here ? (onPage ? 'trail' : 'trail current') : '';
+    const link = `<a href="${sectionHref(s)}" class="${cls}"${here && !onPage ? ' aria-current="page"' : ''}>${esc(s.title)}</a>`;
+    if (!s.children.length) { li.push(`<li><a href="${sectionHref(s)}" class="${cls}"${here ? ' aria-current="page"' : ''}>  ${esc(s.title)}</a></li>`); continue; }
+    const kids = s.children.map((c, i) => {
+      const leaf = onPage && rt.page === c;
+      return `<li><a href="${pageHref(c)}" class="${leaf ? 'trail current' : ''}"${leaf ? ' aria-current="page"' : ''}>  ${i === s.children.length - 1 ? '└' : '├'} ${c.demo ? '▶ ' : ''}${esc(c.menuTitle || c.title)}</a></li>`;
+    }).join('');
+    li.push(`<li><details class="fold"${here ? ' open' : ''}><summary>${link}</summary><ul class="tree">${kids}</ul></details></li>`);
+  }
+  return `<ul class="tree">${li.join('')}</ul>`;
+}
+const tocHtml = toc.length ? `<nav class="side-toc" aria-label="On this page"><p class="k">on this page</p><ul>${toc.map(t => `<li><a class="toc-link" href="#${t.id}">${esc(t.text)}</a></li>`).join('')}</ul></nav>` : '';
+const nameHtml = `<a href="/" class="name-link"><p class="name">${o.name.map(n => `<span>${esc(n)}</span>`).join('')}</p></a><p class="k role">${[].concat(o.role).map(esc).join('<br>')}</p>`;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{m.title}</title>
+  <meta name="description" content={m.description}>
+  <meta property="og:title" content={m.title}>
+  <meta property="og:description" content={m.description}>
+  <meta property="og:type" content="website">
+  <meta property="og:url" content={url}>
+  {image && <meta property="og:image" content={image}>}
+  <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'}>
+  <link rel="canonical" href={url}>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <script is:inline data-goatcounter="https://tancredea.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</head>
+<body>
+  <div class="paper">
+    <header class="bar" aria-label="Identity and menu">
+      <a class="cell bar-name" href="/"><span class="bar-who">{o.name.join(' ')}</span><span class="bar-role">{o.roleShort || [].concat(o.role).join(', ')}</span></a>
+      <a class="cell bar-btn bar-cv" href={asset(o.cv)} target="_blank" rel="noopener">↗ read cv</a>
+      <details class="bar-menu">
+        <summary class="cell bar-btn bar-toggle">menu</summary>
+        <div class="panel">
+          <nav class="cell menu" aria-label="Pages"><p class="k">pages</p><Fragment set:html={tree()} />{toc.length > 0 && <Fragment set:html={`<p class="k" style="margin-top:14px">on this page</p><ul class="links">${toc.map(t => `<li><a class="toc-link" href="#${t.id}">${esc(t.text)}</a></li>`).join('')}</ul>`} />}</nav>
+          <div class="cell contact contact-box"><p class="k">contact</p><Fragment set:html={contactCard() + `<div class="case-actions">${cvButton()}</div>`} /></div>
+        </div>
+      </details>
+    </header>
+    <div class="page">
+      <aside class="sheet-left" aria-label="Identity and navigation">
+        <div class="cell id"><Fragment set:html={nameHtml} /></div>
+        <nav class={'cell menu' + (toc.length ? ' with-toc' : '')} aria-label="Pages"><Fragment set:html={tree() + tocHtml} /></nav>
+        <div class="cell contact contact-box side-contact"><Fragment set:html={contactCard() + `<div class="case-actions">${cvButton()}</div>`} /></div>
+      </aside>
+      <main id="main" tabindex="-1">
+        <slot />
+        <footer class="foot">
+          <Fragment set:html={footerNav(rt)} />
+          <div class="cell foot-contact"><p class="foot-name">{o.name.join(' ')}</p><Fragment set:html={contactCard(cvButton('↗ read cv'))} /></div>
+        </footer>
+      </main>
+    </div>
+  </div>
+  <script is:inline src="/js/paused-tint.js"></script>
+  <script src="../scripts/site.js"></script>
+</body>
+</html>

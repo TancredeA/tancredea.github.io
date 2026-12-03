@@ -1,0 +1,686 @@
+/* Self-hosted fonts (SIL Open Font License, see assets/fonts) */
+@font-face { font-family: 'Space Grotesk'; src: url(/assets/fonts/space-grotesk-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url(/assets/fonts/space-grotesk-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; src: url(/assets/fonts/ibm-plex-mono-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'IBM Plex Mono'; src: url(/assets/fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2'); font-weight: 500; font-display: swap; }
+
+/* ------------------------------------------------------------------
+   Tokens
+   ------------------------------------------------------------------ */
+:root {
+  /* PALETTE — the only place to edit colors (6-digit hex). Everything else (cells, demos,
+     photo filter, tints) is derived from these five values. */
+  --bg: #FBFAF7;          /* ecru, barely off-white: page and cell background */
+  --line: #ECE7DB;        /* fine grid lines (unmerged cells) */
+  --ink: #333539;         /* anthracite: text and merged-cell borders */
+  --muted: #717274;       /* secondary text, coordinates; keep >= 4.5:1 on --bg */
+  --accent: #346560;      /* green: active cell, links, demo highlights */
+
+  /* derived, do not edit */
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+
+  --sans: 'Space Grotesk', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', monospace;
+
+  --u: 56px;              /* grid module, set by JS from the viewport */
+  --ox: 0px;              /* horizontal offset of the grid origin, set by JS */
+  --pad: calc(var(--u) * 0.24);
+}
+
+* { box-sizing: border-box; }
+
+
+html { background-color: var(--bg); }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  container-type: inline-size;          /* 100cqw below: the page width, without the scrollbar */
+}
+
+a { color: inherit; }
+::selection { background: var(--accent); color: var(--bg); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ------------------------------------------------------------------
+   The paper: the grid module (U) and the grid drawn under the page
+   ------------------------------------------------------------------ */
+/* Desktop: 21 columns across, and at most 12.5 rows in the window height, between 42 and 76 px.
+   The grid scrolls with the page; the page is centred on it. */
+.paper {
+  --u: clamp(42px, min(calc(100cqw / 21), calc(100vh / 12.5)), 76px);
+  --ox: calc((100cqw - 21 * var(--u)) / 2);
+  --pad: calc(var(--u) * 0.24);
+  position: relative;
+  min-height: 100vh;
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: var(--u) var(--u);
+  background-position: var(--ox) 0;
+}
+
+/* ------------------------------------------------------------------
+   Page frame: the left sheet stays in view, the right one scrolls
+   ------------------------------------------------------------------ */
+.page {
+  display: grid;
+  grid-template-columns: calc(6 * var(--u)) calc(15 * var(--u));
+  width: calc(21 * var(--u));
+  margin-left: var(--ox);
+}
+.bar, .foot { display: none; }
+
+/* the left sheet: name (4 rows), pages and parts of the page, contact at the bottom of the window */
+.sheet-left {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: var(--u) var(--u) var(--u) var(--u);
+}
+.sheet-left > .cell { flex: none; }
+.sheet-left > .id { height: calc(4 * var(--u)); }
+.sheet-left > .menu { flex: 1 1 auto; min-height: calc(2 * var(--u)); }
+@media (max-height: 760px) { .sheet-left > .id { height: calc(3 * var(--u)); } }
+
+main { padding: 0 0 calc(2 * var(--u)); min-height: 100vh; outline: none; }
+main:focus, main:focus-visible { outline: none; }
+
+/* Bands of blocks on 14 columns. A block keeps the row above it for its name (tag), so blocks
+   one under the other, and bands, are one row apart. */
+.band { display: grid; grid-template-columns: repeat(14, var(--u)); align-items: start; }
+.stack { grid-column: var(--c0) / var(--c1); display: flex; flex-direction: column; min-width: 0; }
+.blk { position: relative; display: flex; flex-direction: column; padding-top: var(--u); }
+.blk > .block-tag { position: absolute; top: 0; left: 0; height: var(--u); margin: 0; padding: 0 4px 5px 0;
+  display: flex; align-items: flex-end; background: none; }
+/* cards side by side share the height of the tallest */
+.band.eq { align-items: stretch; }
+.band.eq > .stack, .band.eq .blk { height: 100%; }
+.band.eq .blk > .cell { flex: 1 1 auto; }
+
+/* ------------------------------------------------------------------
+   Merged cells
+   ------------------------------------------------------------------ */
+.cell {
+  position: relative;
+  min-width: 0;
+  margin: 0 -1px -1px 0;               /* cover the next grid line */
+  padding: var(--pad) calc(var(--pad) * 1.15);
+  background: var(--bg);
+  border: 1px solid var(--ink);
+  overflow: hidden;
+  z-index: 1;
+}
+
+.cell.fixed { display: flex; flex-direction: column; }
+
+.cell > .coord + .k, .cell > .coord + h1 { padding-right: 8ch; }
+
+.coord {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  font: 11px/1 var(--mono);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+a.cell { display: block; text-decoration: none; }
+a.cell.fixed { display: flex; }
+a.cell:hover, a.cell:focus-visible { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); outline: none; }
+.cell.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* ------------------------------------------------------------------
+   Type
+   ------------------------------------------------------------------ */
+.k {
+  margin: 0 0 0.35em;
+  font: 12px/1.5 var(--mono);
+  color: var(--muted);
+}
+
+.name {
+  margin: 0;
+  font: 500 calc(var(--u) * 0.4)/1 var(--sans);
+  letter-spacing: -0.025em;
+}
+.name span { display: block; }
+.cell.id { display: flex; flex-direction: column; justify-content: space-between; }
+.cell.id .name { margin-top: 10px; font-size: calc(var(--u) * 0.6); line-height: 0.98; overflow-wrap: anywhere; }
+.cell.id .name span:last-child { font-size: 1.3em; line-height: 1; }   /* the family name, larger */
+.cell.id .role { margin: 0; font-size: 12px; line-height: 1.4; }
+
+h1, .h1 {
+  margin: 0;
+  font: 500 clamp(28px, calc(var(--u) * 0.62), 46px)/1.04 var(--sans);
+  letter-spacing: -0.025em;
+}
+
+h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
+
+.lede {
+  margin: 0.55em 0 0;
+  font-size: 18px;
+  line-height: 1.42;
+  max-width: 46ch;
+}
+
+.card-title { margin: 0.1em 0 0.25em; font: 500 21px/1.15 var(--sans); letter-spacing: -0.015em; }
+.card-sum { margin: 0; font-size: 15px; line-height: 1.45; }
+.now-list { margin: 0 0 10px; }
+.now-list p { margin: 0 0 5px; font-size: 14px; line-height: 1.38; }
+.now-list b { font-weight: 500; }
+.bench-list { margin: 10px 0 0; padding-left: 1.1em; font-size: 14.5px; line-height: 1.45; }
+.bench-list li { margin: 0 0 6px; }
+.bench-list li:last-child { margin-bottom: 0; }
+/* home: category and date in bold anthracite, keywords in bold green */
+.meta-strong { color: var(--ink); font-weight: 600; }
+.card-tags { margin: 0.4em 0 0; font: 600 12px/1.45 var(--mono); color: var(--accent); }
+/* the key result of a project: the figure in large accent type, then what it measures */
+.card-proof { margin: 0.6em 0 0; padding-top: 0.5em; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.35; color: var(--ink); }
+.card-proof b { display: block; margin-bottom: 2px; font: 500 22px/1.1 var(--sans); letter-spacing: -0.01em; color: var(--accent); }
+.card-tags b { font-weight: 600; }
+
+.mono { font-family: var(--mono); font-size: 13px; }
+.muted { color: var(--muted); }
+
+/* Long-form markdown */
+.prose { max-width: 68ch; }
+.prose > :first-child { margin-top: 0; }
+/* no trailing margin under the last paragraph or item: a block ends with its text */
+.prose > :last-child, .prose > :last-child > li:last-child { margin-bottom: 0; }
+.prose p, .prose li { font-size: 16.5px; line-height: 1.62; }
+.prose h2 { font-size: 22px; margin: 1.6em 0 0.4em; }
+.prose h3 { font-size: 18px; margin: 1.3em 0 0.3em; }
+.prose a { color: var(--accent); text-underline-offset: 3px; }
+.prose code { font: 0.88em var(--mono); background: var(--accent-soft); padding: 0.05em 0.3em; }
+.prose pre { font: 13px/1.5 var(--mono); padding: 12px 14px; border: 1px solid var(--line); overflow-x: auto; }
+.prose pre code { background: none; padding: 0; }
+.prose img { max-width: 100%; display: block; border: 1px solid var(--ink); }
+.prose blockquote { margin: 1em 0; padding-left: 14px; border-left: 2px solid var(--accent); color: var(--muted); }
+.prose .todo, .todo { color: var(--accent); font-family: var(--mono); font-size: 0.85em; }
+
+/* Definition lists in meta cells */
+dl.meta { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; }
+dl.meta dt { font: 12px/1.6 var(--mono); color: var(--muted); }
+dl.meta dd { margin: 0; font-size: 14.5px; line-height: 1.45; }
+/* long terms: each term above its value ("stacked": true on a role box) */
+dl.meta.stacked { display: block; }
+dl.meta.stacked dt { margin-top: 8px; }
+dl.meta.stacked dt:first-child { margin-top: 0; }
+/* the contact card (header "contact": true on a role page) */
+dl.contact-card { margin-top: 1em; }
+dl.contact-card a { color: var(--accent); text-decoration: none; }
+dl.contact-card a:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 960px) {
+  /* the contact card of a role page keeps 4 rows (G4:O7): its type follows the grid module */
+  .contact-box.fixed { padding-top: calc(var(--u) * 0.2); padding-bottom: calc(var(--u) * 0.2); }
+  .contact-box.fixed h1 { font-size: calc(var(--u) * 0.5); padding-right: 0; }
+  .contact-box.fixed .lede { font-size: calc(var(--u) * 0.25); line-height: 1.35; margin-top: 0.3em; max-width: none; }
+  .contact-box.fixed dl.contact-card { margin-top: calc(var(--u) * 0.16); gap: calc(var(--u) * 0.04) calc(var(--u) * 0.24); }
+  .contact-box.fixed dl.contact-card dt { font-size: calc(var(--u) * 0.19); line-height: 1.65; }
+  .contact-box.fixed dl.contact-card dd { font-size: calc(var(--u) * 0.235); line-height: 1.32; }
+  .contact-box.fixed dl.contact-card.with-cv .btn { font-size: calc(var(--u) * 0.2); padding: calc(var(--u) * 0.07) calc(var(--u) * 0.15); }
+}
+/* the CV link at the end of the last row, on its right */
+dl.contact-card.with-cv dd:last-of-type { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; }
+dl.contact-card.with-cv .btn { color: var(--ink); text-decoration: none; font: 12px/1 var(--mono); padding: 5px 8px; }
+dl.contact-card.with-cv .btn:hover { color: var(--accent); text-decoration: none; }
+/* contact blocks: the CV button in the bottom right corner */
+.contact-box { display: flex; flex-direction: column; }
+.contact-box > .case-actions { margin-top: auto; padding-top: 14px; align-self: flex-end; }
+/* compact facts ("compact": true in a case page.json): each term runs into its value, full width */
+.facts-compact p { margin: 0 0 4px; font-size: 13.5px; line-height: 1.35; }
+.fact-term { font: 12px/1.35 var(--mono); color: var(--muted); margin-right: 0.4ch; }
+
+/* Link lists */
+.links { list-style: none; margin: 0; padding: 0; }
+.links li { margin: 0 0 6px; }
+.links a { font: 13.5px/1.5 var(--mono); color: var(--accent); text-decoration: none; }
+.links a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.figure { margin: 0 0 14px; }
+.figure img { width: 100%; display: block; border: 1px solid var(--ink); }
+
+/* ------------------------------------------------------------------
+   Aside: identity, tree menu, contact
+   ------------------------------------------------------------------ */
+.photo { padding: 0; }
+.photo img, .photo svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo img { filter: url(#duotone); }
+
+.tree { margin: 0; padding: 0; list-style: none; }
+.tree a {
+  display: block;
+  font: 13px/1.6 var(--mono);
+  color: var(--muted);
+  text-decoration: none;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tree a:hover { color: var(--ink); }
+.tree a.trail { color: var(--ink); font-weight: 600; }               /* home ... up to the page shown, included */
+.tree .tag { color: var(--accent); }
+/* section with pages: "+" / "−" button (folds the list), then the name (links to the section) */
+.tree .tree-row { display: flex; }
+.tree .tree-row a { flex: 1 1 auto; min-width: 0; }
+.tree-fold {
+  flex: 0 0 2ch; padding: 0; margin: 0; border: 0; background: none; text-align: left;
+  font: 13px/1.6 var(--mono); color: var(--muted); cursor: pointer;
+}
+.tree-fold:hover { color: var(--ink); }
+.tree-fold.trail { color: var(--ink); font-weight: 600; }
+
+/* the contact block of the left sheet: the contact card of the about page without its name
+   and intro, its type following the grid module so that it fills the same rows at every size */
+.side-contact { padding-top: calc(var(--pad) + var(--u) * 0.1); padding-bottom: calc(var(--u) * 0.18); }   /* the first line under the coordinates */
+.side-contact dl.contact-card { margin: 0; gap: calc(var(--u) * 0.1) calc(var(--u) * 0.16); }
+.side-contact dl.contact-card dt { font-size: calc(var(--u) * 0.19); line-height: 1.6; }
+.side-contact dl.contact-card dd { font-size: calc(var(--u) * 0.235); line-height: 1.35; }
+.side-contact > .case-actions { padding-top: calc(var(--u) * 0.08); }
+.side-contact.compact .c-based { display: none; }   /* short windows */
+.side-contact .c-seeking { grid-column: 1 / -1; }   /* "looking for" over the full width, its text under the term */
+.side-contact dd.c-seeking { margin-top: calc(var(--u) * -0.1); }
+.side-contact dd.c-profiles a { display: block; }   /* one profile per line */
+.side-contact dd.c-profiles .sep { display: none; }
+.side-contact .btn { font-size: calc(var(--u) * 0.19); padding: calc(var(--u) * 0.07) calc(var(--u) * 0.15); }
+
+/* a text under the lede of a role page header ("md" in header, e.g. who I am on the about page) */
+.role-head-text { margin-top: 1.1em; }
+
+/* experience pages ("role" layout): main blocks set a little tighter */
+.role-main .prose p, .role-main .prose li { line-height: 1.42; }
+.role-main .case-list li { margin-bottom: 0.1em; }
+.role-main .case-list li:last-child, .role-main .prose > :last-child { margin-bottom: 0; }
+
+/* "role" page with entries (e.g. volunteer work): one big block per entry, its parts as
+   raised cards on a regular grid: header and facts on top, the first text under the header
+   (beside the facts), the other texts across the block */
+.re-grid {
+  display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 5fr); gap: 20px 22px;
+  grid-template-areas: "head facts" "a facts"; align-items: start; margin-top: 6px; padding: 0 6px 6px 0;
+}
+.re-grid.no-facts { grid-template-areas: "head head" "a a"; }
+.re-grid > .re-head { grid-area: head; }
+.re-grid > .re-facts { grid-area: facts; align-self: stretch; }
+.re-grid > .re-a { grid-area: a; }
+.re-grid > .re-block:not(.re-a) { grid-column: 1 / -1; }
+.role-card { border: 1px solid var(--ink); background: var(--bg); box-shadow: 5px 5px 0 var(--ink); padding: 12px 16px; min-width: 0; }
+.role-card .k { margin-bottom: 0.3em; }
+.re-title { margin: 0; font-size: clamp(22px, calc(var(--u) * 0.4), 30px); line-height: 1.08; }
+.re-head .lede { font-size: 14.5px; line-height: 1.42; margin: 0.4em 0 0; }
+.re-head .case-tags { margin-top: 0.5em; }
+.role-card .prose p, .role-card .prose li { line-height: 1.45; }
+.role-card .case-list li { margin-bottom: 0.15em; }
+.role-card .prose > :last-child, .role-card .case-list li:last-child { margin-bottom: 0; }
+@media (max-width: 959px) {
+  .re-grid, .re-grid.no-facts { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "a" "facts"; gap: 16px; }
+}
+
+/* an entry with its dates and place in monospace (e.g. education on the about page) */
+.edu { margin: 0 0 0.9em; }
+.edu:last-child { margin-bottom: 0; }
+.edu p { margin: 0; }
+.edu-meta { display: inline-block; margin-left: 0.6ch; font: 12.5px/1.5 var(--mono); color: var(--muted); }
+
+/* Table of contents (desktop): the parts of the page in the menu of the left sheet, under the
+   pages. When the window is too short for the whole list, it scrolls inside the menu; the part
+   being read is marked (.active) and kept in view. */
+.menu.with-toc { display: flex; flex-direction: column; }
+.menu.with-toc .tree { flex: none; }
+.side-toc { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.side-toc .k { flex: none; margin: 0 0 4px; }
+.side-toc ul { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  list-style: none; margin: 0; padding: 0; }
+.side-toc a { display: block; padding: 1px 0 1px 1.2ch; border-left: 2px solid transparent;
+  font: 12.5px/1.5 var(--mono); color: var(--muted); text-decoration: none; }
+.side-toc a:hover { color: var(--accent); }
+.side-toc a.active { color: var(--ink); border-left-color: var(--accent); }
+/* the same list on phones, in its own cell */
+.cell.toc .links { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; padding: 0; list-style: none; }
+.cell.toc .links a { line-height: 1.75; }
+
+/* Sibling navigation */
+a.cell.sib, .sib { display: flex; flex-direction: column; justify-content: flex-end; padding-top: 6px; padding-bottom: 8px; }   /* text below the coordinates */
+.sib .k { margin: 0; }
+.sib .mono { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sib.right { text-align: right; }
+
+/* ------------------------------------------------------------------
+   Demo previews and interactive demos
+   ------------------------------------------------------------------ */
+.preview { flex: 1 1 0; min-height: 0; width: 100%; display: block; margin: 8px 0; }
+/* in a card, the preview keeps some room: the card grows by whole rows instead (see rowsNeeded) */
+a.cell.fixed > .preview { min-height: calc(var(--u) * 1.5); }
+.caption { margin: 0; font: 12px/1.45 var(--mono); color: var(--muted); }
+video.preview { object-fit: contain; background: var(--bg); }
+img.preview { object-fit: cover; border: 1px solid var(--line); }
+/* Block name ("pinned #1", "currently"...): floats on the grid, in the empty row just above its block */
+h2.block-tag { font-weight: 400; }
+.block-tag {
+  align-self: end; justify-self: start; position: relative; z-index: 1;
+  margin: 0 0 5px -1px; padding: 1px 4px 1px 0;
+  font: 12px/1.3 var(--mono); color: var(--accent); background: var(--bg);
+  pointer-events: none;
+}
+/* pinned card without a preview: the description fills the preview area */
+.pin-text { flex: 1 0 auto; margin: 10px 0 0; font-size: 17px; line-height: 1.45; }
+
+/* Recorded run on a project page: the video links to the live simulation page */
+.rec { position: relative; display: block; width: min(100%, 720px); margin: 4px auto 0; border: 1px solid var(--ink); }
+.rec video { display: block; width: 100%; aspect-ratio: 1; background: var(--bg); }
+.rec-badge {
+  position: absolute; top: 10px; left: 10px; padding: 4px 8px;
+  font: 11.5px/1 var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--ink);
+}
+.rec:hover, .rec:focus-visible { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rec-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; width: min(100%, 720px); margin: 10px auto 4px; }
+.rec-bar .caption { flex: 1 1 260px; }
+.rec-go { text-decoration: none; background: var(--ink); color: var(--bg); border-color: var(--ink); padding: 10px 14px; }
+.rec-go:hover { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+
+.btn {
+  font: 12.5px/1 var(--mono);
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--ink);
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.notice { font: 13px/1.6 var(--mono); }
+.notice code { background: var(--accent-soft); padding: 2px 5px; }
+
+/* ------------------------------------------------------------------
+   Small screens: one sheet, stacked cells
+   ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------
+   Case-study pages (layout "case")
+   ------------------------------------------------------------------ */
+/* compact header: the demo preview below it must show on arrival, even at 1280 x 720 */
+.case-head h1 { font-size: clamp(24px, calc(var(--u) * 0.46), 34px); line-height: 1.04; max-width: 26ch; }
+.case-head .lede { font-size: 14.5px; line-height: 1.42; max-width: none; margin-top: 0.4em; }
+.case-tags { margin: 0.5em 0 0; font: 600 12px/1.5 var(--mono); color: var(--accent); }
+.case-access { margin: 0.3em 0 0.25em; font-size: 13px; line-height: 1.4; }
+.case-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.case-actions .btn { text-decoration: none; display: inline-block; padding: 6px 10px; }
+/* Header blocks (project and role pages, home intro), one rule for all: the title and its
+   text at the top; the actions (hint, buttons, then tags) at the bottom, with the same gaps
+   everywhere. A cell is a whole number of grid rows, so up to a row is left over: it goes
+   between the two groups, never under the last line. */
+.case-head:not(.contact-box), .hero { display: flex; flex-direction: column; }
+.case-head .case-badge { align-self: flex-start; }
+.case-head > .case-access, .case-head > .case-actions, .hero > .hero-seeking { margin-top: auto; padding-top: 16px; }
+.case-head > .case-access { margin-bottom: 0; }
+.case-head > .case-access + .case-actions { margin-top: 10px; padding-top: 0; }
+.case-head > .case-tags { margin-top: auto; padding-top: 16px; }      /* tags alone: they are the bottom group */
+.case-head > .case-actions ~ .case-tags { margin-top: 12px; padding-top: 0; }
+.hero > .hero-seeking + .hero-actions { margin-top: 12px; }
+/* a header with nothing to put at the bottom (title and text only): the room left over is
+   split above and below it
+   (auto margins rather than centring: with no room left they are 0, never negative, so a
+   header taller than its cell while it is measured is not pushed above its top edge) */
+.case-head:not(.contact-box):not(:has(> .case-access, > .case-actions, > .case-tags)) > h1 { margin-top: auto; }
+.case-head:not(.contact-box):not(:has(> .case-access, > .case-actions, > .case-tags)) > :last-child { margin-bottom: auto; }
+.case-actions .case-demo { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.case-actions .case-demo:hover { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.hero-actions { margin-top: 16px; }
+/* home headline: what I am looking for, between the lede and the buttons */
+.hero-seeking { margin: 0; font-size: 15.5px; line-height: 1.4; }
+.hero-seeking-k { display: inline-block; margin-right: 0.6ch; font: 12px/1 var(--mono); color: var(--accent); }
+.now-list a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 2px; }
+
+.case-hint p { margin: 0; font-size: 14.5px; line-height: 1.45; }
+.case-hint .caption { margin-top: 2px; }
+.case-hint.in-preview { width: min(100%, 720px); margin: 12px auto 0; }   /* under the video, aligned with it */
+.case-report-cell .case-thumb { width: min(100%, 200px); }
+
+.case-h3 { margin: 0.1em 0 0.45em; font-size: 19px; line-height: 1.2; }
+.case-list ul { margin: 0; padding-left: 1.1em; }
+.case-list li { margin: 0 0 0.5em; }
+.case-small, .case-small p { font-size: 13.5px; line-height: 1.45; margin: 0 0 0.6em; }
+.case-small a { color: var(--accent); }
+
+.case-formula { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.case-formula .katex-display { margin: 0.4em 0; }
+/* a formula wider than its cell scrolls; keep a thin scrollbar visible so that it shows */
+.case-formula.scrolls { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; padding-bottom: 6px; }
+.case-formula.scrolls::-webkit-scrollbar { height: 5px; }
+.case-formula.scrolls::-webkit-scrollbar-thumb { background: var(--muted); }
+.case-formula.scrolls::-webkit-scrollbar-track { background: transparent; }
+.case-math .caption { margin-top: 6px; }
+code.tex { font: 12px/1.5 var(--mono); white-space: pre-wrap; }
+
+.case-thumb { display: block; width: min(100%, 220px); margin: 2px auto 8px; }   /* centred in its block */
+.case-thumb img { display: block; width: 100%; border: 1px solid var(--ink); }
+.case-thumb:hover img, .case-thumb:focus-visible img { border-color: var(--accent); }
+.case-report { margin: 0 0 6px; font-size: 14px; line-height: 1.4; }
+.case-report .muted { font: 12px/1.5 var(--mono); }
+.case-more { margin: 10px 0 12px; }
+
+/* result badge under the lede (e.g. a ranking): framed, monospace, no background */
+.case-badge { display: inline-block; margin: 0.55em 0 0.2em; padding: 2px 7px; font: 12px/1.5 var(--mono); color: var(--ink); border: 1px solid var(--ink); }
+/* list labelled (a), (b)... */
+.letter-list { list-style: none; margin: 0; padding: 0; }
+.letter-list li { display: grid; grid-template-columns: 3.2ch 1fr; margin: 0 0 0.55em; }
+.letter-list li > span { font-family: var(--mono); font-size: 0.92em; }
+
+/* steps ("class": "case-steps" on a block): the numbered list in a row; stacked on phones */
+.case-steps ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 28px; margin: 0.9em 0 0; padding: 0; list-style: none; counter-reset: step; max-width: none; }
+.case-steps ol li { counter-increment: step; margin: 0; padding-top: 8px; border-top: 1px solid var(--ink); }
+.case-steps ol li > strong:first-child { display: block; margin-bottom: 2px; }
+.case-steps ol li::before { content: counter(step); display: block; margin-bottom: 4px; font: 500 12px/1.4 var(--mono); color: var(--accent); }
+.case-steps .prose { max-width: none; }
+.case-steps .prose > p { max-width: 68ch; }
+@media (max-width: 959px) {
+  .case-steps ol { grid-template-columns: 1fr; gap: 14px; }
+}
+
+.prose p.caption { margin-top: 0.8em; font: 12px/1.45 var(--mono); color: var(--muted); }   /* caption written inside a text */
+
+/* documents side by side */
+/* the report in its own cell: thumbnail, title and link centred */
+.case-docs-cell { display: flex; flex-direction: column; }
+.case-docs-cell .case-docs { flex: 1 0 auto; align-self: stretch; width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); justify-items: center; text-align: center; margin: 0 auto; }
+.case-docs-cell .case-doc { display: flex; flex-direction: column; align-items: center; }
+.case-docs-cell .case-thumb { margin: 2px auto 0; }
+/* title and subtitle with room around them; the links grouped near the bottom */
+.case-docs-cell .case-report { margin: 18px 0 0; font-size: 15px; line-height: 1.45; }
+.case-docs-cell .case-report .muted { display: inline-block; margin-top: 6px; }
+.case-docs-cell .case-doc .links { margin-top: auto; padding-top: 22px; }
+.case-docs-cell .links li { margin: 0 0 2px; }
+.case-docs-cell .case-doc-links { margin-top: 0; text-align: center; }
+.case-docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 32px; max-width: 640px; }
+.case-doc-links { margin-top: 10px; }
+
+/* pipeline diagram */
+.pipe-wrap { overflow-x: auto; margin: 6px 0 12px; }
+.pipe { display: block; width: 100%; height: auto; min-width: 640px; max-width: 1040px; }
+.pipe-box rect { fill: var(--bg); stroke: var(--ink); stroke-width: 1; }
+.pipe-box.accent rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+.pipe-n { font: 11px var(--mono); fill: var(--muted); }
+.pipe-box.accent .pipe-n { fill: var(--accent); }
+.pipe-name { font: 500 14px var(--sans); fill: var(--ink); }
+.pipe-sub { font: 11.5px var(--mono); fill: var(--muted); }
+.pipe-edge { fill: none; stroke: var(--ink); stroke-width: 1.2; }
+.pipe-edge.dashed { stroke-dasharray: 5 4; stroke: var(--muted); }
+.pipe-head { fill: var(--ink); }
+.pipe-label { font: 11px var(--mono); fill: var(--muted); }
+/* authorship styles: filled = my work, thick accent outline = shared, plain = team */
+.pipe-box.filled rect { fill: var(--accent); stroke: var(--accent); stroke-width: 1; }
+.pipe-box.filled text { fill: var(--bg); }
+.pipe-box.outline rect { fill: var(--bg); stroke: var(--accent); stroke-width: 3; }
+.pipe-below { margin: 0 0 4px; font: 12.5px/1.5 var(--mono); color: var(--ink); }
+.pipe-caption { margin: 0 0 12px; }
+
+/* case pages: a text block with an image beside it ("blocks" with "image") */
+.case-block-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 280px); gap: 24px; align-items: start; }
+.case-block-fig { margin: 0; }
+.case-block-fig img { display: block; width: 100%; height: auto; border: 1px solid var(--ink); }
+.case-block-fig figcaption { margin-top: 6px; }
+
+/* case pages: decisions folded until the reader opens them */
+/* link at the bottom of a block that shows or hides the details block under it ("toggleIn") */
+.case-toggle {
+  display: inline-block; margin: 14px 0 0; padding: 4px 0; border: 0; background: none; cursor: pointer;
+  font: 13px/1.5 var(--mono); color: var(--accent); text-align: left;
+}
+.case-toggle:hover, .case-toggle:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.case-fold > summary {
+  display: inline-block; cursor: pointer; list-style: none;
+  font: 13px/1.5 var(--mono); color: var(--ink); padding: 4px 0;
+}
+.case-fold > summary::-webkit-details-marker { display: none; }
+.case-fold > summary:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.case-fold[open] > summary { margin-bottom: 10px; }
+
+/* case pages: several decisions as sub-blocks of one full-width block ("decisions:group") */
+.case-subs { display: grid; gap: 14px; margin-top: 4px; }
+.case-sub { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); border: 1px solid var(--ink); }
+.case-sub-text, .case-sub-math { padding: 12px 14px; min-width: 0; }
+.case-sub-math { border-left: 1px solid var(--ink); }
+.case-sub .k { margin-bottom: 0.25em; }
+/* "relief": the text and the math as two raised cards inside the big block */
+.case-group.relief .case-subs { margin-top: 2px; }
+.case-group.relief .case-sub { gap: 22px; border: 0; padding: 0 6px 6px 0; align-items: start; }   /* each card as tall as its content */
+.case-group.wide-text .case-sub { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); }   /* "wideText": more room for the text */
+.case-group.relief .case-sub-text, .case-group.relief .case-sub-math {
+  border: 1px solid var(--ink); background: var(--bg); box-shadow: 5px 5px 0 var(--ink); padding: 10px 16px;
+}
+
+/* case pages: static figure (key result) instead of a demo preview */
+.case-panels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 4px 0 8px; }
+/* a video of the prototype (case pages, "video" in page.json) */
+.case-video video { display: block; width: min(100%, 860px); max-height: 62vh; margin: 14px auto 0; border: 1px solid var(--ink); background: var(--ink); }
+.case-panels.fixed-w { grid-template-columns: repeat(auto-fit, var(--panel-w)); justify-content: center; gap: 16px; }
+.case-panels figure { margin: 0; }
+.case-panels img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+.case-panels figcaption { margin-top: 4px; font: 12px/1.4 var(--mono); color: var(--ink); text-align: center; }
+
+@media (max-width: 959px) {
+  /* phones: no cell coordinates (they stay on desktop), so no room kept for them either */
+  .coord { display: none; }
+  .cell > .coord + .k, .cell > .coord + h1 { padding-right: 0; }
+  .case-block-body { grid-template-columns: minmax(0, 1fr); }
+  .case-block-fig { max-width: 320px; }
+  .case-sub { grid-template-columns: minmax(0, 1fr); }
+  .case-sub-math { border-left: 0; border-top: 1px solid var(--ink); }
+  .case-group.relief .case-sub, .case-group.wide-text .case-sub { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .case-group.relief .case-sub-math { border-top: 1px solid var(--ink); }
+  .case-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .case-panels.fixed-w { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }   /* one panel: full width */
+  /* phones: 10 columns across; the content on the 8 middle ones, in reading order */
+  .paper { --u: calc(100cqw / 10); --ox: 0px; }
+  .page { display: block; width: 100%; margin-left: 0; overflow-x: clip; padding-top: calc(2 * var(--u)); }
+  .sheet-left, .desk-only { display: none; }
+  main { padding: 0 var(--u); min-height: 0; }
+  .band { display: flex; flex-direction: column; }
+  .band > .stack { display: contents; }
+  .band.eq .blk { height: auto; }
+  /* the header: 10 x 2 cells fixed at the top (name and role; "read cv"; the menu). Fixed
+     rather than sticky, on its own layer: iOS Safari re-pins a sticky header a frame late
+     while the page flies or bounces, so it shakes. The menu is a details element: it opens
+     a drawer under the header, over the veiled page (pages, then contact), without script. */
+  .bar {
+    display: grid; position: fixed; top: 0; left: 0; z-index: 10; transform: translateZ(0);
+    width: calc(10 * var(--u)); height: calc(2 * var(--u));
+    grid-template-columns: repeat(10, var(--u)); grid-template-rows: repeat(2, var(--u));
+  }
+  .bar > .bar-name { grid-column: 1 / 8; grid-row: 1 / 3; text-decoration: none;
+    display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; padding-bottom: calc(var(--u) * 0.16); }
+  .bar-who { font: 500 clamp(15px, calc(var(--u) * 0.52), 21px)/1.05 var(--sans); letter-spacing: -0.015em; color: var(--ink); }
+  .bar-role { font: clamp(10.5px, calc(var(--u) * 0.29), 12px)/1.3 var(--mono); color: var(--muted); }
+  .bar .bar-btn { display: flex; align-items: flex-end; padding-top: 0; padding-bottom: calc(var(--u) * 0.16);
+    font: 12.5px/1 var(--mono); color: var(--accent); text-decoration: none; cursor: pointer; text-align: left; }
+  .bar-toggle { color: var(--ink); }
+  .bar-btn:hover { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .bar > .cell { margin: 0 -1px -1px 0; }
+  .panel .tree a, .panel .tree .fold > summary::before { font-size: 14px; line-height: 2.1; }
+  .bar-cv { grid-column: 8 / 11; grid-row: 1; }
+  .bar-menu { grid-column: 8 / 11; grid-row: 2; display: contents; }
+  .bar-menu > summary { grid-column: 8 / 11; grid-row: 2; list-style: none; }
+  .bar-menu > summary::-webkit-details-marker { display: none; }
+  .bar-menu > summary::after { content: '\00a0+'; }
+  .bar-menu[open] > summary::after { content: '\00a0−'; }
+  .bar-menu[open] > summary { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  html:has(.bar-menu[open]) { overflow: hidden; }
+  .panel {
+    position: fixed; top: calc(2 * var(--u)); left: 0; width: calc(10 * var(--u));
+    height: calc(100vh - 2 * var(--u)); height: calc(100dvh - 2 * var(--u));
+    overflow-y: auto; overscroll-behavior: contain;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    padding-bottom: 1px;
+  }
+  .panel > .cell { margin: 0 0 -1px; }
+  .foot { display: block; margin: var(--u) calc(-1 * var(--u)) 0; }
+  .foot > .cell { margin: 0 0 -1px; }
+  /* footer: the bar previous / section and place / next, glued to the contact block */
+  /* one cell, three links: previous, the section and the page's place in it, next */
+  .foot-nav { display: flex; align-items: stretch; padding: 0; }
+  .foot-nav a { display: flex; align-items: flex-end; justify-content: center; padding: 0 calc(var(--u) * 0.4) calc(var(--u) * 0.16); color: var(--ink); text-decoration: none; font: 500 17px/1 var(--sans); }
+  .foot-nav a.foot-mid { flex: 1; font: 12.5px/1 var(--mono); }
+  .foot-nav a:hover, .foot-nav a:focus-visible { color: var(--accent); }
+  /* the block takes the leftover fraction of a row at the end of the page: content centred */
+  .foot-contact { display: flex; flex-direction: column; justify-content: safe center; padding-top: calc(var(--u) * 0.22); padding-bottom: calc(var(--u) * 0.22); }
+  .foot-name { margin: 0 0 0.4em; font: 500 17px/1.2 var(--sans); letter-spacing: -0.015em; }
+  .foot-contact dl.contact-card { margin: 0; gap: 2px 12px; }
+  .foot-contact dl.contact-card dt { line-height: 1.6; }
+  .foot-contact dl.contact-card dd { font-size: 13.5px; line-height: 1.45; }
+  .contact-card dd { overflow-wrap: anywhere; }
+  /* the contact card of a role page keeps 9 rows (B5:I13): its type follows the grid module,
+     so it lays out the same at every phone width */
+  .contact-box.fixed h1 { font-size: calc(var(--u) * 0.62); padding-right: 0; }
+  .contact-box.fixed .lede { font-size: calc(var(--u) * 0.36); line-height: 1.38; margin-top: 0.45em; }
+  .contact-box.fixed dl.contact-card { gap: calc(var(--u) * 0.08) calc(var(--u) * 0.3); margin-top: 0.85em; }
+  .contact-box.fixed dl.contact-card dt { font-size: calc(var(--u) * 0.28); line-height: 1.55; }
+  .contact-box.fixed dl.contact-card dd { font-size: calc(var(--u) * 0.35); line-height: 1.38; }
+  .contact-box.fixed > .case-actions { padding-top: calc(var(--u) * 0.2); }
+  .contact-box.fixed .btn { font-size: calc(var(--u) * 0.31); padding: calc(var(--u) * 0.13) calc(var(--u) * 0.26); }
+  .lede { font-size: 17px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+/* ------------------------------------------------------------------
+   Static build (Astro): parts that the old script used to lay out
+   ------------------------------------------------------------------ */
+/* while the script measures the natural height of the cells */
+.band.measuring { align-items: start; }
+.band.measuring > .stack, .band.measuring .blk { height: auto; }
+.band.measuring .blk > .cell { flex: none; min-height: 0 !important; }
+
+/* the pages: a section with pages folds with its "+" / "−" (a details element); its name, in
+   the summary, still links to the section */
+.tree .fold > summary { display: flex; list-style: none; cursor: pointer; }
+.tree .fold > summary::-webkit-details-marker { display: none; }
+.tree .fold > summary::before { content: '+'; flex: 0 0 2.2ch; font: 13px/1.6 var(--mono); color: var(--muted); }
+.tree .fold[open] > summary::before { content: '−'; }
+.tree .fold > summary:has(a.trail)::before { color: var(--ink); font-weight: 600; }
+.tree .fold > summary > a { flex: 1; }
+.tree a { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.cell.id .name-link { text-decoration: none; }
+
+/* cards with a picture or a recorded run keep room for it: 6 rows (desktop), a square (phones) */
+@media (min-width: 960px) { .cell.fixed.card { min-height: calc(6 * var(--u)); } }
+@media (max-width: 959px) { .cell.fixed.card { min-height: calc(8 * var(--u)); } }
+.cell.card > .preview { min-height: calc(var(--u) * 1.5); }
+
+/* an anchor (#part) lands half a row under the top (under the header on phones) */
+h2.block-tag { scroll-margin-top: calc(var(--u) * 0.5); }
+@media (max-width: 959px) { h2.block-tag { scroll-margin-top: calc(2 * var(--u) + 8px); } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* the live demo, framed */
+.demo-frame { display: block; width: 100%; height: 960px; border: 0; }
+.panel .menu, .panel .contact { padding: var(--pad) calc(var(--pad) * 1.15); }
