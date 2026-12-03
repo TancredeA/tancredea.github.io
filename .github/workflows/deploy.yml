@@ -1,8 +1,9 @@
-# Builds the Astro site (web/) and publishes it on GitHub Pages.
-# Started by hand for now (Actions > Deploy > Run workflow): it only works once Pages is set to
-# deploy from GitHub Actions (Settings > Pages > Source). Add "push: branches: [main]" then.
+# Builds the Astro site (web/) and publishes it on GitHub Pages (Settings > Pages > Source:
+# GitHub Actions), on every push to main, or by hand (Actions > Deploy > Run workflow).
 name: Deploy
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
