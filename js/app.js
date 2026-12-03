@@ -16,7 +16,7 @@
   let MODE = 'desk';
   let U = 56;
   const md = new Map();
-  const state = { bands: [], menuOpen: false, rowOff: 0, openSec: undefined };
+  const state = { bands: [], menuOpen: false, rowOff: 0, openSec: undefined, toc: [] };
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r = document) => r.querySelector(s);
@@ -257,24 +257,36 @@
       const name = cell('id', `<a href="${HOME}" style="text-decoration:none"><p class="name">${o.name.map(n => `<span>${esc(n)}</span>`).join('')}</p></a><p class="k role">${[].concat(o.role).map(esc).join('<br>')}</p>`);
       const menu = cell('menu');
       menu.append(buildTree(rt));
+      // the parts of the page (see tableOfContents), under the pages
+      const toc = state.toc.length ? sideToc() : null;
       const contact = cell('contact contact-box side-contact', contactCard('', { seeking: false }) + `<div class="case-actions">${cvButton()}</div>`);
       const R = Math.floor(window.innerHeight / U);
       aside.append(name, menu, contact);
-      place(name, 2, 5, 2, 4, 0);
+      // a short window with the parts of the page: the name block gives up its empty row
+      place(name, 2, 5, 2, 3, 0);
+      const nameRows = toc && R < 14 && rowsNeeded(name, 3) === 3 ? 3 : 4;
+      place(name, 2, 5, 2, nameRows, 0);
       // the menu keeps the height of its tallest state so nothing jumps between pages
-      const menuRows = menuMaxRows(menu, rt);
+      const treeRows = menuMaxRows(menu, rt);
+      // with the parts of the page, only the tree shown now has to fit, not the tallest one
+      const treeNow = toc ? rowsNeeded(menu, 1) : treeRows;
+      if (toc) menu.append(toc);
+      const menuRows = toc ? Math.max(treeRows, menuMaxRows(menu, rt)) : treeRows;
       // contact: the contact card of the about page without its name and intro, as tall as
       // it needs (its type follows the grid module), down to the last full row of the
       // window, never over the menu. The three blocks are glued: the menu starts under the
       // name and stretches down to the contact.
       place(contact, 2, 5, 1, 1, 0);
       let contactRows = rowsNeeded(contact, 3);
-      const rMenu = 6;
+      const rMenu = 2 + nameRows;
       // a window too short for both: the contact block leaves out the place (.compact)
-      if (rMenu + menuRows + contactRows - 1 > R) { contact.classList.add('compact'); contactRows = rowsNeeded(contact, 3); }
-      const rContact = Math.max(rMenu + menuRows, R - contactRows + 1);
+      if (rMenu + menuRows + contactRows - 1 > R) { contact.classList.add('compact'); contactRows = rowsNeeded(contact, toc ? 2 : 3); }
+      // still too tall with the parts of the page: the contact stays at the bottom of the window
+      // and the list of parts scrolls inside the menu (the pages and two parts stay in view)
+      const rContact = toc ? Math.max(rMenu + treeNow + 1, R - contactRows + 1) : Math.max(rMenu + menuRows, R - contactRows + 1);
       place(menu, 2, 5, rMenu, rContact - rMenu, 0);
       place(contact, 2, 5, rContact, contactRows, 0);
+      if (toc) { menu.classList.add('with-toc'); markToc(); }
     } else {
       // Phones: a header of 10 x 2 cells that stays at the top of the screen (A1:J2): the
       // name and role, "read cv" and the menu button (no breadcrumb: the menu shows where the
@@ -1250,10 +1262,11 @@
   }
 
   // ---------------------------------------------------------------- table of contents
-  // A page with three headings or more lists them: on desktop in a bar at the top of the page,
-  // which stays at the top of the screen; on phones in a cell under the page's first blocks.
-  // The links scroll to the heading, under whatever stays on top of the screen.
+  // A page with three headings or more lists them: on desktop in the menu of the left sheet,
+  // under the pages, where it stays in view (the part being read is marked); on phones in a
+  // cell under the page's first blocks. The links scroll to the heading.
   function tableOfContents(rt) {
+    state.toc = [];
     if (rt.type !== 'child' && rt.type !== 'single') return;
     const main = $('#main');
     // the parts of the page, in their order on the grid: not the band of the title (title and
@@ -1263,37 +1276,67 @@
       .filter(x => !x.hidden && x.tag && x.tag.tagName === 'H2')
       .sort((a, b) => pos(a)[0] - pos(b)[0] || pos(a)[1] - pos(b)[1]).map(x => x.tag);
     if (heads.length < 3) return;
-    const links = heads.map(e => `<a class="toc-link" href="${esc(location.pathname)}#${e.id}">${esc(e.textContent)}</a>`);
-    let box;
-    if (MODE === 'desk') {
-      box = cell('toc-bar', '<span class="toc-k">on this page</span>' + links.join(''), 'nav', { 'aria-label': 'On this page' });
-      state.bands.unshift([B(box, FULL, 1)]);
-      main.append(box);
-    } else {
-      box = cell('toc', `<ul class="links">${links.map(l => `<li>${l}</li>`).join('')}</ul>`, 'nav', { 'aria-label': 'On this page' });
-      const b = B(box, FULL, 1);
-      b.tag = h('span', { class: 'block-tag' }, 'on this page');
-      state.bands.splice(1, 0, [b]);
-      main.append(box, b.tag);
-    }
-    box.addEventListener('click', e => {
-      const a = e.target.closest('a.toc-link');
-      if (!a) return;
-      e.preventDefault(); e.stopPropagation();
-      if (!scrollToHeading(a.hash.slice(1), true)) return;
-      history.replaceState(null, '', location.pathname + location.search + a.hash);   // not a bare hash: <base> points at the site root
-    });
+    state.toc = heads.map(e => ({ id: e.id, text: e.textContent }));
+    if (MODE === 'desk') { renderAside(rt); return; }
+    const box = cell('toc', `<ul class="links">${state.toc.map(t => `<li>${tocLink(t)}</li>`).join('')}</ul>`, 'nav', { 'aria-label': 'On this page' });
+    box.addEventListener('click', onTocClick);
+    const b = B(box, FULL, 1);
+    b.tag = h('span', { class: 'block-tag' }, 'on this page');
+    state.bands.splice(1, 0, [b]);
+    main.append(box, b.tag);
     relayout();
   }
+  const tocLink = t => `<a class="toc-link" href="${esc(location.pathname)}#${esc(t.id)}">${esc(t.text)}</a>`;
+  function onTocClick(e) {
+    const a = e.target.closest('a.toc-link');
+    if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!scrollToHeading(a.hash.slice(1), true)) return;
+    history.replaceState(null, '', location.pathname + location.search + a.hash);   // not a bare hash: <base> points at the site root
+    state.tocPick = a.hash.slice(1); markToc();
+  }
+  ['wheel', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, () => { if (state.tocPick) { state.tocPick = null; markToc(); } }, { passive: true }));
+  // the list in the left sheet (desktop)
+  function sideToc() {
+    const nav = h('nav', { class: 'side-toc', 'aria-label': 'On this page' },
+      `<p class="k">on this page</p><ul>${state.toc.map(t => `<li>${tocLink(t)}</li>`).join('')}</ul>`);
+    nav.addEventListener('click', onTocClick);
+    return nav;
+  }
+  // Marks the part being read: the last heading above the upper third of the window. When the
+  // list scrolls inside the menu, the marked part is kept in view there.
+  function markToc() {
+    const nav = MODE === 'desk' && $('#aside .side-toc');
+    if (!nav) return;
+    // the lowest heading above that line; two headings side by side: the first in the list
+    let cur = state.toc[0] && state.toc[0].id, best = -Infinity;
+    for (const t of state.toc) {
+      const e = document.getElementById(t.id), top = e ? e.getBoundingClientRect().top : Infinity;
+      if (top <= window.innerHeight / 3 && top > best + 1) { cur = t.id; best = top; }
+    }
+    // at the very bottom of the page, the last part, even if its heading never reaches that line;
+    // a part just chosen in the list stays marked until the visitor scrolls by themselves
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2 && state.toc.length) cur = state.toc[state.toc.length - 1].id;
+    if (state.tocPick) cur = state.tocPick;
+    nav.querySelectorAll('a.toc-link').forEach(a => {
+      const on = a.hash.slice(1) === cur;
+      a.classList.toggle('active', on);
+      if (on) {
+        a.setAttribute('aria-current', 'location');
+        const list = nav.querySelector('ul'), r = a.getBoundingClientRect(), box = list.getBoundingClientRect();
+        if (r.top < box.top || r.bottom > box.bottom) list.scrollTop += r.top - box.top - list.clientHeight / 3;
+      } else a.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('scroll', markToc, { passive: true });     // a handful of reads: cheap enough on every scroll
 
-  // Scrolls to the heading with this id, just under what stays on top of the screen (the
-  // contents bar on desktop, the header on phones). False if there is no such heading.
+  // Scrolls to the heading with this id: on phones just under the header, on desktop half a
+  // row from the top of the window. False if there is no such heading.
   function scrollToHeading(id, smooth) {
     const target = id && document.getElementById(id);
     if (!target) return false;
-    const bar = MODE === 'desk' ? $('#main .toc-bar') : $('#aside');
-    const top = bar ? bar.getBoundingClientRect().bottom : 0;
-    const y = window.scrollY + target.getBoundingClientRect().top - Math.max(0, top) - 8;
+    const top = MODE === 'desk' ? U / 2 : $('#aside').getBoundingClientRect().bottom + 8;
+    const y = window.scrollY + target.getBoundingClientRect().top - top;
     window.scrollTo({ top: y, behavior: smooth && !reduceMotion ? 'smooth' : 'auto' });
     return true;
   }
@@ -1310,6 +1353,7 @@
     stopVideos();
     const bands = await bandsFor(rt);
     if (id !== renderId) return;             // a newer navigation won
+    state.toc = []; state.tocPick = null;    // filled again by tableOfContents, once the page is laid out
     renderAside(rt);
     const main = $('#main');
     main.innerHTML = '';

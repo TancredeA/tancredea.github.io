@@ -320,16 +320,20 @@ dl.contact-card.with-cv .btn:hover { color: var(--accent); text-decoration: none
 .edu p { margin: 0; }
 .edu-meta { display: inline-block; margin-left: 0.6ch; font: 12.5px/1.5 var(--mono); color: var(--muted); }
 
-/* Table of contents (desktop): a bar at the top of a page with several parts, which stays at
-   the top of the screen. The coordinates sit in the corner, above the vertically centred line;
-   once stuck, the strip above the bar is covered so the page does not show through it. */
-.toc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font: 12.5px/1.3 var(--mono); }
-.toc-bar .toc-k { color: var(--muted); }
-.toc-bar a.toc-link { color: var(--accent); text-decoration: none; }
-.toc-bar a.toc-link:hover { text-decoration: underline; }
-@media (min-width: 960px) {
-  .toc-bar { position: sticky; top: var(--u); z-index: 5; box-shadow: 0 calc(-1 * var(--u)) 0 0 var(--bg); }
-}
+/* Table of contents (desktop): the parts of the page in the menu of the left sheet, under the
+   pages. When the window is too short for the whole list, it scrolls inside the menu; the part
+   being read is marked (.active) and kept in view. */
+.menu.with-toc { display: flex; flex-direction: column; }
+.menu.with-toc .tree { flex: none; }
+.side-toc { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.side-toc .k { flex: none; margin: 0 0 4px; }
+.side-toc ul { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  list-style: none; margin: 0; padding: 0; }
+.side-toc a { display: block; padding: 1px 0 1px 1.2ch; border-left: 2px solid transparent;
+  font: 12.5px/1.5 var(--mono); color: var(--muted); text-decoration: none; }
+.side-toc a:hover { color: var(--accent); }
+.side-toc a.active { color: var(--ink); border-left-color: var(--accent); }
 /* the same list on phones, in its own cell */
 .cell.toc .links { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; padding: 0; list-style: none; }
 .cell.toc .links a { line-height: 1.75; }
