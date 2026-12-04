@@ -45,6 +45,11 @@ function snap() {
     const tallest = Math.max(0, ...own.map(([, n]) => n));
     own.forEach(([c, n]) => { c.style.minHeight = ((band.classList.contains('eq') && desk.matches ? tallest : n) * u + 1) + 'px'; });
   });
+  // phones: the footer's contact block, a whole number of rows too
+  $$('main .foot > .foot-contact').forEach(c => {
+    c.style.minHeight = '';
+    c.style.minHeight = Math.max(1, Math.ceil((c.getBoundingClientRect().height - 1.5) / u)) * u + 1 + 'px';
+  });
   if (!desk.matches) return;          // the left sheet and the coordinates are for desktop
   if (left) {
     const rows = Math.floor(innerHeight / u);
