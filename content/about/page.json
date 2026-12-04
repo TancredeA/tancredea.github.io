@@ -57,7 +57,7 @@
           ],
           [
             "machine learning",
-            "scikit-learn (incl. Gaussian processes), XGBoost, TensorFlow/Keras"
+            "scikit-learn (incl. Gaussian processes), XGBoost, PyTorch, TensorFlow/Keras, SHAP"
           ],
           [
             "HPC & systems",

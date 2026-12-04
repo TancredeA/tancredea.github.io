@@ -104,6 +104,7 @@
           "title": "Concert hall absorbers",
           "subtitle": "Optimal placement of absorbing material in a concert hall",
           "summary": "Where to put a fixed amount of porous material: Helmholtz model, well-posedness and adjoint gradient.",
+          "proof": { "value": "100×", "label": "lower resonance peaks, with the same amount of mineral wool on half of a pre-fractal wall" },
           "tags": ["Helmholtz equation", "PDE analysis", "Adjoint optimization", "Architectural acoustics"],
           "layout": "case",
           "page": "page.json",
