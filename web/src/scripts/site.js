@@ -22,7 +22,40 @@ function unit() {
 // starts on a grid line when the page is at the top (the grid stays still while the cells
 // scroll over it); then each cell gets its coordinates (columns A.., rows 1..), as on a
 // drawing sheet. The left sheet ends on the last full row of the window.
+// A cell left taller than its text (its last row, or the row it shares with a taller card):
+// the room left over is shared out evenly between the gaps of its text, so that no white
+// pools at the bottom. The gaps are those between paragraphs and list items, between rows of
+// facts, or between the lines of "currently"; with a single one of those, or with text set in
+// columns, the text sits in the middle of the cell instead. Headers, cards and pictures have
+// their own rules (the CSS keeps their actions and tags at the bottom).
+const OWN_RULES = '.case-head, .hero, .fixed, .card, .role-entry, .demo-host, .case-figure, .case-video, .case-group, .case-docs-cell, .sib, .toc, .photo';
+function spread(cell, slack) {
+  if (slack < 2 || cell.matches(OWN_RULES)) return;
+  const mark = (e, prop, v) => { e.style[prop] = v; e.dataset.spread = ''; };
+  let items = [];
+  const prose = $$('.prose', cell);
+  if (prose.length === 1 && getComputedStyle(prose[0]).columnCount === 'auto' && !cell.querySelector('dl')) {
+    for (const k of prose[0].children) { if (k.matches('ul, ol')) items.push(...k.children); else items.push(k); }
+  } else if (!prose.length) {
+    const now = cell.querySelector('.now-list');
+    const dl = cell.querySelector(':scope > dl.meta');
+    if (now) items = [...now.children];
+    else if (dl && dl.classList.contains('stacked')) items = $$(':scope > dt', dl);
+    else if (dl) {
+      const rows = $$(':scope > dt', dl).length;
+      if (rows >= 2) { mark(dl, 'rowGap', (parseFloat(getComputedStyle(dl).rowGap) || 0) + slack / (rows - 1) + 'px'); return; }
+    }
+  }
+  if (items.length >= 2) {
+    const share = slack / (items.length - 1);
+    items.slice(1).forEach(e => mark(e, 'paddingTop', share + 'px'));
+    return;
+  }
+  mark(cell, 'paddingTop', parseFloat(getComputedStyle(cell).paddingTop) + slack / 2 + 'px');
+}
+
 function snap() {
+  $$('[data-spread]').forEach(e => { e.style.paddingTop = ''; e.style.rowGap = ''; delete e.dataset.spread; });
   const cells = $$('main .blk > .cell, .sheet-left > .cell');
   // the coordinates are in place before measuring: a title makes room for them, so it may
   // wrap onto one more line
@@ -40,10 +73,19 @@ function snap() {
   // phones too: blocks one under the other, each a whole number of rows
   $$('main .band').forEach(band => {
     band.classList.add('measuring');
-    const own = $$(':scope > .stack > .blk > .cell', band).map(c => [c, Math.max(1, Math.ceil((c.getBoundingClientRect().height - 1.5) / u))]);
+    const own = $$(':scope > .stack > .blk > .cell', band).map(c => { const h = c.getBoundingClientRect().height; return [c, Math.max(1, Math.ceil((h - 1.5) / u)), h]; });
     band.classList.remove('measuring');
     const tallest = Math.max(0, ...own.map(([, n]) => n));
-    own.forEach(([c, n]) => { c.style.minHeight = ((band.classList.contains('eq') && desk.matches ? tallest : n) * u + 1) + 'px'; });
+    own.forEach(([c, n, h]) => {
+      const target = (band.classList.contains('eq') && desk.matches ? tallest : n) * u + 1;
+      c.style.minHeight = target + 'px';
+      spread(c, target - h);
+    });
+  });
+  // phones: the footer's contact block, a whole number of rows too
+  $$('main .foot > .foot-contact').forEach(c => {
+    c.style.minHeight = '';
+    c.style.minHeight = Math.max(1, Math.ceil((c.getBoundingClientRect().height - 1.5) / u)) * u + 1 + 'px';
   });
   if (!desk.matches) return;          // the left sheet and the coordinates are for desktop
   if (left) {

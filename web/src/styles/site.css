@@ -203,7 +203,22 @@ h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
 .muted { color: var(--muted); }
 
 /* Long-form markdown */
-.prose { max-width: 68ch; }
+/* Text fills the width of what holds it: a block, or the part of a block it sits in. Where
+   that is much wider than a comfortable line (over 46em, about 75 characters), the text is
+   set in two balanced columns instead of lines too long to read: the block uses its whole
+   width and is about half as tall. Paragraphs flow from one column to the next, as in a
+   newspaper (so a single paragraph fills both); a list item, a heading, a figure or a
+   formula never breaks across the two. (Container queries: the rule follows the real
+   width, at every size.) */
+.prose { max-width: none; }
+:has(> .prose) { container-type: inline-size; }
+@container (min-width: 46rem) {
+  .prose { column-count: 2; column-gap: calc(var(--u) * 0.6); }
+  .prose li, .prose h2, .prose h3, .prose figure, .prose pre, .prose blockquote, .prose .katex-display { break-inside: avoid; }
+  .prose h2, .prose h3 { break-after: avoid; }
+}
+/* text beside a picture shares its row with it: one column */
+.case-block-body > .prose { column-count: 1 !important; }
 .prose > :first-child { margin-top: 0; }
 /* no trailing margin under the last paragraph or item: a block ends with its text */
 .prose > :last-child, .prose > :last-child > li:last-child { margin-bottom: 0; }
@@ -637,7 +652,7 @@ code.tex { font: 12px/1.5 var(--mono); white-space: pre-wrap; }
   .foot > .cell { margin: 0 0 -1px; }
   /* footer: the bar previous / section and place / next, glued to the contact block */
   /* one cell, three links: previous, the section and the page's place in it, next */
-  .foot-nav { display: flex; align-items: stretch; padding: 0; }
+  .foot-nav { display: flex; align-items: stretch; padding: 0; height: calc(var(--u) + 1px); }   /* one row, + the border it shares */
   .foot-nav a { display: flex; align-items: flex-end; justify-content: center; padding: 0 calc(var(--u) * 0.4) calc(var(--u) * 0.16); color: var(--ink); text-decoration: none; font: 500 17px/1 var(--sans); }
   .foot-nav a.foot-mid { flex: 1; font: 12.5px/1 var(--mono); }
   .foot-nav a:hover, .foot-nav a:focus-visible { color: var(--accent); }
@@ -696,3 +711,18 @@ h2.block-tag { scroll-margin-top: calc(var(--u) * 0.5); }
 /* the live demo, framed */
 .demo-frame { display: block; width: 100%; height: 960px; border: 0; }
 .panel .menu, .panel .contact { padding: var(--pad) calc(var(--pad) * 1.15); }
+
+/* ------------------------------------------------------------------
+   Vertical rhythm of text: fixed and compact, then balanced
+   ------------------------------------------------------------------ */
+/* One set of spacings for all text, as tight as reads well: lines at 1.55, 0.65em between
+   paragraphs, 0.4em between list items. A cell is a whole number of grid rows, so up to a
+   row is left over under its text: the script (site.js, spread) shares it out evenly
+   between the paragraphs, items or rows of facts, or, with only one, above and below. */
+.prose p, .prose li { line-height: 1.55; }
+.prose p, .prose ul, .prose ol { margin: 0 0 0.65em; }
+.prose li, .case-list li { margin: 0 0 0.4em; }
+/* cards: the key result and the tags sit at the bottom, whatever the height of the row */
+.cell.card { display: flex; flex-direction: column; }
+.cell.card > .card-proof { margin-top: auto; }
+.cell.card > .card-tags:not(.card-proof ~ .card-tags) { margin-top: auto; padding-top: 0.6em; }
